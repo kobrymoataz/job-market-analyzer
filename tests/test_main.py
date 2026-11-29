@@ -23,10 +23,10 @@ class ProjectTests(unittest.TestCase):
     def test_application_starts(self) -> None:
         result = self.run_app()
         self.assertIn("Job Market Analyzer", result.stdout)
-        self.assertIn("Recopilación de datos implementada.", result.stdout)
+        self.assertIn("Recopilación y calidad de datos implementadas.", result.stdout)
 
     def test_version(self) -> None:
-        self.assertIn("0.2.0", self.run_app("--version").stdout)
+        self.assertIn("0.3.0", self.run_app("--version").stdout)
 
     def test_demo_from_command_line(self) -> None:
         with TemporaryDirectory() as directory:
@@ -38,6 +38,20 @@ class ProjectTests(unittest.TestCase):
             with demo.open(encoding="utf-8", newline="") as file:
                 self.assertTrue(all(row["fuente"] == "DEMO_FICTICIO"
                                     for row in csv.DictReader(file)))
+
+    def test_clean_demo_from_command_line(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = root / "raw"
+            processed = root / "processed"
+            self.run_app("collect", "--demo", "--output-dir", str(raw))
+            result = self.run_app("clean", "--demo", "--input-dir", str(raw),
+                                  "--output-dir", str(processed))
+            self.assertIn("Ofertas válidas: 3", result.stdout)
+            self.assertTrue((processed / "ofertas_demo_clean.csv").exists())
+            self.assertTrue((processed / "calidad_demo.json").exists())
+            self.assertFalse((processed / "ofertas_clean.csv").exists())
+            self.assertFalse((processed / "calidad.json").exists())
 
 
 if __name__ == "__main__":
