@@ -19,3 +19,9 @@ Los directorios `raw/` y `processed/` están excluidos de Git. No publiques los 
 Ejecuta `python main.py clean` para procesar la captura real y `python main.py clean --demo` para la demostración. La limpieza conserva intactos los archivos de `raw/`. Los valores ausentes permanecen vacíos; no se fabrican datos. El informe identifica la entrada mediante SHA-256 y cuenta registros válidos, inválidos, duplicados y valores ausentes. Si una ejecución falla, no presentes una salida anterior como actual.
 
 No se incluyen archivos de datos reales en la distribución ni en GitHub. Todos los resultados generados se conservan localmente.
+
+## Informes de análisis (v0.4.0)
+
+El comando `python main.py analyze` utiliza la captura limpia y genera `reports/analisis.json` y `reports/competencias.csv`. En el modo `--demo` genera `reports/analisis_demo.json` y `reports/competencias_demo.csv`. No modifica los datos procesados. Los informes contienen estadísticas agregadas, la fuente, la consulta y la huella de la entrada, no los textos de las ofertas. Se conservan localmente y están excluidos de Git.
+
+Las frecuencias de competencias se calculan por oferta, no por número de repeticiones. La muestra corresponde a empleo remoto accesible desde España, no al mercado laboral español completo. Ejecuta `clean` antes de `analyze` para obtener un resultado coherente con la captura elegida.

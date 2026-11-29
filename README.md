@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión actual:** v0.3.0  
-**Estado:** Recopilación real verificada en el equipo del estudiante (40 ofertas por consulta, según la prueba realizada) y módulo de calidad implementado y probado con datos ficticios. Falta validar la limpieza de la captura real en el equipo del estudiante. El análisis estadístico y la coordinación multiagente todavía no están implementados.
+**Versión actual:** v0.4.0  
+**Estado:** Recopilación real verificada en el equipo del estudiante (40 ofertas por consulta, según la prueba realizada). Módulos de calidad y análisis implementados y probados con datos ficticios. Está pendiente confirmar el resultado de ambos módulos con la captura real del estudiante. La coordinación multiagente todavía no está implementada.
 
 ## 1. Descripción del proyecto
 
@@ -31,7 +31,7 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | Requests | Consultas HTTP a la API pública de Himalayas | v0.2.0 |
 | CSV | Almacenamiento inicial de datos | v0.2.0 |
 | Biblioteca estándar de Python | Validación, limpieza y control de calidad de datos | v0.3.0 |
-| Pandas (previsto) | Análisis estadístico | v0.4.0 |
+| Biblioteca estándar de Python (`re`, `Counter`, `csv`, `json`) | Extracción de competencias y análisis estadístico | v0.4.0 |
 | LangChain y LangGraph | Herramientas, decisiones y coordinación de agentes | v0.5.0 |
 | Ollama / Llama | Posible opción para ejecutar un LLM localmente | v0.5.0 |
 | Streamlit | Posible opción para el panel web | v0.6.0 |
@@ -68,7 +68,7 @@ Panel web
 
 Los agentes tendrán responsabilidades, herramientas y reglas de decisión definidas. Los resultados numéricos se calcularán en Python; el modelo de lenguaje interpretará esos resultados en lugar de inventar estadísticas. Se limitará el número de reintentos para evitar bucles infinitos.
 
-Esta arquitectura es un objetivo de diseño. En v0.3.0 se han implementado el módulo recolector, su exportación a CSV y el módulo de calidad; todavía no hay coordinación autónoma de agentes.
+Esta arquitectura es un objetivo de diseño. En v0.4.0 se han implementado el recolector, el módulo de calidad y el módulo de análisis estadístico; todavía no hay coordinación autónoma de agentes.
 
 ## 5. Plan de desarrollo por versiones
 
@@ -79,7 +79,7 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.1.0 | Configuración inicial | Estructura básica, README, entorno y pruebas de arranque | El punto de entrada y el comando de versión funcionan; las pruebas se superan | Completada |
 | v0.2.0 | Recopilación de datos | Integración de una fuente permitida y exportación de datos originales a CSV | Se recopila y guarda una muestra de ofertas reales con metadatos de la fuente | Completada (validación local real) |
 | v0.3.0 | Calidad de datos | Validación, normalización y eliminación de duplicados | Los registros de prueba inválidos y duplicados se gestionan correctamente | Implementada; validación real pendiente |
-| v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Pendiente |
+| v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Implementada; pruebas superadas; validación real pendiente |
 | v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona y gestiona un fallo de validación o una fuente no disponible | Pendiente |
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Pendiente |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Pendiente |
@@ -92,7 +92,8 @@ job-market-analyzer/
 ├── agents/
 │   ├── __init__.py
 │   ├── collector.py
-│   └── quality.py
+│   ├── quality.py
+│   └── analyzer.py
 ├── data/
 │   ├── README.md
 │   ├── raw/                     # Capturas locales; excluidas de Git
@@ -102,7 +103,9 @@ job-market-analyzer/
 │   │   └── ofertas_demo.json
 │   ├── test_collector.py
 │   ├── test_main.py
-│   └── test_quality.py
+│   ├── test_quality.py
+│   └── test_analyzer.py
+├── reports/                    # Resultados locales; excluidos de Git
 ├── .env.example
 ├── .gitignore
 ├── main.py
@@ -110,7 +113,7 @@ job-market-analyzer/
 └── README.md
 ```
 
-`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales.
+`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `analyzer.py` extrae menciones de competencias y calcula estadísticas de la captura limpia. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales.
 
 ## 7. Instalación y ejecución
 
@@ -124,6 +127,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe main.py --version
 .\.venv\Scripts\python.exe main.py collect --demo
 .\.venv\Scripts\python.exe main.py clean --demo
+.\.venv\Scripts\python.exe main.py analyze --demo
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
@@ -137,10 +141,11 @@ python3.11 -m venv .venv
 .venv/bin/python main.py --version
 .venv/bin/python main.py collect --demo
 .venv/bin/python main.py clean --demo
+.venv/bin/python main.py analyze --demo
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-La demostración debe guardar tres registros en `data/raw/ofertas_demo.csv`. Las 24 pruebas automatizadas comprueban el arranque, la versión, la recopilación simulada, el esquema CSV, los errores de red, la limpieza, la deduplicación, la separación de fuentes y la conservación del archivo original. No consumen peticiones reales de la API. El modo de demostración debe producir tres ofertas válidas.
+La demostración debe guardar tres registros en `data/raw/ofertas_demo.csv`. Las 34 pruebas automatizadas comprueban el arranque, la versión, la recopilación simulada, el esquema CSV, los errores de red, la limpieza, la deduplicación, la separación de fuentes, la conservación de archivos originales y los resultados exactos del análisis. No consumen peticiones reales de la API. El modo de demostración debe producir tres ofertas válidas.
 
 ### 7.1. Fuente de datos real: Himalayas
 
@@ -177,7 +182,7 @@ https://himalayas.app/jobs/api/search?country=ES&q=software%20engineer&page=1
 
 Se utiliza un tiempo de espera de 20 segundos por petición y una pausa de un segundo entre páginas. El recolector omite las ofertas cuya fecha de caducidad sea conocida y ya haya pasado. La API puede responder con un código 429 si se supera el límite; en ese caso se debe esperar y evitar realizar más consultas. No se sustituye el CSV existente si no hay resultados o la consulta falla. Si existe una captura del proveedor anterior, no debe mezclarse con la de Himalayas.
 
-Las pruebas locales no consumen peticiones reales. La conexión real se comprobó en el equipo del estudiante durante v0.2.0: tanto la búsqueda predeterminada como la búsqueda de Python guardaron 40 ofertas cada una. La segunda captura sustituyó la primera. No se han utilizado esos datos reales para las pruebas de limpieza de v0.3.0.
+Las pruebas locales no consumen peticiones reales. La conexión real se comprobó en el equipo del estudiante durante v0.2.0: tanto la búsqueda predeterminada como la búsqueda de Python guardaron 40 ofertas cada una. La segunda captura sustituyó la primera. No se han utilizado esos datos reales para las pruebas de limpieza y análisis de esta distribución.
 
 ### 7.3. Esquema de datos
 
@@ -244,21 +249,71 @@ La limpieza no modifica los archivos originales. Los archivos de salida se susti
 
 La calidad de datos utiliza únicamente la biblioteca estándar de Python, sin nuevas dependencias, cuentas ni servicios de pago. Las reglas son heurísticas reproducibles, no una verificación externa de que cada anuncio sea auténtico o esté disponible. La validación con la captura real se debe realizar localmente antes de etiquetar v0.3.0.
 
+### 7.5. Análisis de datos (v0.4.0)
+
+El análisis utiliza la biblioteca estándar de Python. Para este volumen de datos no hace falta añadir Pandas, un modelo de IA ni una cuenta externa. El módulo `agents/analyzer.py` contiene un diccionario explícito de 53 competencias y sus alias, expresiones regulares para detectar menciones y contadores para generar estadísticas reproducibles.
+
+Flujo de trabajo completo con datos ficticios, sin consumir peticiones de red:
+
+```powershell
+python main.py collect --demo
+python main.py clean --demo
+python main.py analyze --demo
+python -m unittest discover -s tests -v
+```
+
+Resultados verificables del ejemplo: 3 ofertas, 3 empresas conocidas, 7 competencias distintas y 2 ofertas que mencionan Python (66,67 %). Docker, ETL, JavaScript, PostgreSQL, React y SQL aparecen en una oferta cada una (33,33 %). Solo una oferta informa de salario. Estos datos son ficticios y no representan el mercado laboral.
+
+Para analizar una captura real existente, ejecuta la limpieza de nuevo y analiza el resultado:
+
+```powershell
+python main.py clean
+python main.py analyze
+```
+
+Si no existe una captura real, ejecuta primero `python main.py collect --pages 2`. Si algún paso falla, detén el proceso y corrige el error antes de continuar. No interpretes un informe anterior como resultado de la ejecución fallida.
+
+| Modo | Entrada | Informe de análisis | Ranking de competencias |
+| --- | --- | --- | --- |
+| Real | `data/processed/ofertas_clean.csv` | `reports/analisis.json` | `reports/competencias.csv` |
+| Demo | `data/processed/ofertas_demo_clean.csv` | `reports/analisis_demo.json` | `reports/competencias_demo.csv` |
+
+El JSON contiene el total de ofertas, empresas distintas conocidas, cobertura de competencias, disponibilidad salarial y distribuciones de categorías, tipos de contrato y niveles de experiencia. También conserva el identificador de la fuente, las consultas, las fechas de recopilación, la fecha de análisis y la huella SHA-256 del CSV limpio. No incluye los textos de las ofertas. El CSV contiene tres columnas: `competencia`, `ofertas` y `porcentaje`. Los resultados se ordenan por frecuencia descendente, con desempate alfabético.
+
+Metodología:
+
+- Se analizan `titulo` y `descripcion` de cada oferta limpia mediante coincidencias insensibles a mayúsculas y minúsculas. Cada competencia cuenta una sola vez por oferta aunque se repita o tenga varios alias.
+- Los límites de palabra evitan confundir Java con JavaScript o SQL con PostgreSQL. Se omiten abreviaturas demasiado ambiguas como C, R o Go sin contexto; otras coincidencias ambiguas todavía son posibles.
+- El porcentaje se calcula dividiendo el número de ofertas que mencionan la competencia por el total de ofertas analizadas y multiplicando por 100. Las competencias pueden coexistir, por lo que la suma de porcentajes puede superar 100.
+- Las categorías y los niveles de experiencia pueden contener varios valores por oferta. Se cuentan una vez por registro y los valores ausentes se indican por separado.
+- No se calculan medias salariales mezclando monedas y periodos. No se generan estadísticas por ciudad porque la fuente corresponde al empleo remoto accesible desde España.
+- El diccionario es ampliable, pero no identifica todas las competencias ni distingue necesariamente entre requisitos, preferencias y menciones contextuales. No se afirma que toda mención sea un requisito obligatorio.
+- El análisis rechaza las capturas vacías, duplicadas o con fuente o contexto incompatibles. Conserva los archivos de entrada y mantiene los resultados reales separados de los ficticios. La vigencia de las ofertas depende de la fecha de la captura y de la limpieza previa.
+
+Consulta los informes en PowerShell con:
+
+```powershell
+Get-Content reports/analisis.json -Encoding UTF8
+Import-Csv reports/competencias.csv | Format-Table
+```
+
+Todos los informes generados están excluidos de Git. Se mantienen localmente, junto con la atribución a Himalayas y los metadatos de la muestra. El análisis de una búsqueda específica como `Python` no representa la demanda de todas las tecnologías; las estadísticas describen exclusivamente las ofertas encontradas por esa consulta. Las cifras se reutilizarán en LangGraph y el panel web sin delegar su cálculo a un LLM.
+
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Antes de avanzar, comprueba que la versión v0.2.0 se haya registrado y publicado correctamente. Tras copiar v0.3.0 al repositorio existente, ejecutar la limpieza con datos reales y superar las pruebas:
+Antes de avanzar, comprueba que la versión v0.3.0 se haya registrado correctamente. Tras copiar v0.4.0 al repositorio existente, ejecutar la limpieza y el análisis con datos reales y superar las pruebas:
 
 ```bash
 git status
-git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv data/processed/calidad.json .env
+git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv data/processed/calidad.json reports/analisis.json reports/competencias.csv .env
 git add .
 git diff --cached --stat
-git commit -m "feat: implementar la validación y limpieza de ofertas"
-git tag -a v0.3.0 -m "Calidad de datos"
+git commit -m "feat: implementar el análisis de competencias y estadísticas"
+git tag -a v0.4.0 -m "Análisis de datos"
 git push origin main
-git push origin v0.3.0
+git push origin v0.4.0
 ```
 
 Revisa los archivos preparados antes del commit. No incluyas las capturas reales ni las salidas procesadas. No sobrescribas etiquetas ya publicadas. Se recomienda mantener el repositorio privado para el proyecto académico.
@@ -278,4 +333,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-La versión v0.4.0 se centrará en la extracción de competencias y el cálculo de estadísticas reproducibles a partir de las ofertas limpias. Antes de avanzar, se debe comprobar que la limpieza funciona con una captura real y que los resultados son coherentes. Los agentes de IA, el panel web y Docker se añadirán en las versiones previstas.
+La versión v0.5.0 se centrará en integrar el recolector, la calidad de datos y el analizador en un flujo multiagente coordinado mediante LangGraph, con un agente de informes basado en resultados calculados. Antes de avanzar, se debe comprobar que la limpieza y el análisis funcionan con una captura real. El panel web y Docker se añadirán en sus versiones previstas.

@@ -1,6 +1,7 @@
 """Pruebas de arranque y ejecución de la interfaz de comandos."""
 
 import csv
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -23,10 +24,10 @@ class ProjectTests(unittest.TestCase):
     def test_application_starts(self) -> None:
         result = self.run_app()
         self.assertIn("Job Market Analyzer", result.stdout)
-        self.assertIn("Recopilación y calidad de datos implementadas.", result.stdout)
+        self.assertIn("Recopilación, calidad y análisis de datos implementados.", result.stdout)
 
     def test_version(self) -> None:
-        self.assertIn("0.3.0", self.run_app("--version").stdout)
+        self.assertIn("0.4.0", self.run_app("--version").stdout)
 
     def test_demo_from_command_line(self) -> None:
         with TemporaryDirectory() as directory:
@@ -52,6 +53,21 @@ class ProjectTests(unittest.TestCase):
             self.assertTrue((processed / "calidad_demo.json").exists())
             self.assertFalse((processed / "ofertas_clean.csv").exists())
             self.assertFalse((processed / "calidad.json").exists())
+
+    def test_analyze_demo_from_command_line(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw, processed, reports = (root / "raw", root / "processed", root / "reports")
+            self.run_app("collect", "--demo", "--output-dir", str(raw))
+            self.run_app("clean", "--demo", "--input-dir", str(raw), "--output-dir", str(processed))
+            result = self.run_app("analyze", "--demo", "--input-dir", str(processed), "--output-dir", str(reports))
+            self.assertIn("Ofertas analizadas: 3", result.stdout)
+            self.assertIn("Python: 2 (66.67 %)", result.stdout)
+            report = json.loads((reports / "analisis_demo.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["fuente"], "DEMO_FICTICIO")
+            self.assertTrue((reports / "competencias_demo.csv").exists())
+            self.assertFalse((reports / "analisis.json").exists())
+            self.assertFalse((reports / "competencias.csv").exists())
 
 
 if __name__ == "__main__":
