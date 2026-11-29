@@ -1,0 +1,80 @@
+{
+  "jobs": [
+    {
+      "guid": "demo-1",
+      "title": "Desarrollador Python",
+      "companyName": "Empresa Demo 1",
+      "description": "Python, SQL y Docker.",
+      "applicationLink": "https://example.invalid/demo/1",
+      "pubDate": "2026-01-01T10:00:00Z",
+      "expiryDate": "2099-12-31T23:59:59Z",
+      "categories": [
+        "Engineering"
+      ],
+      "employmentType": "Full Time",
+      "minSalary": 30000,
+      "maxSalary": 40000,
+      "currency": "EUR",
+      "salaryPeriod": "annual",
+      "locationRestrictions": [
+        {
+          "alpha2": "ES",
+          "name": "Spain"
+        }
+      ],
+      "seniority": [
+        "Entry-level"
+      ],
+      "timezoneRestrictions": []
+    },
+    {
+      "guid": "demo-2",
+      "title": "Ingeniero de datos",
+      "companyName": "Empresa Demo 2",
+      "description": "ETL, Python y PostgreSQL.",
+      "applicationLink": "https://example.invalid/demo/2",
+      "pubDate": "2026-01-01T10:00:00Z",
+      "expiryDate": "2099-12-31T23:59:59Z",
+      "categories": [
+        "Data"
+      ],
+      "employmentType": "Full Time",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": null,
+      "salaryPeriod": null,
+      "locationRestrictions": [],
+      "seniority": [
+        "Entry-level"
+      ],
+      "timezoneRestrictions": []
+    },
+    {
+      "guid": "demo-3",
+      "title": "Desarrollador JavaScript",
+      "companyName": "Empresa Demo 3",
+      "description": "JavaScript y React.",
+      "applicationLink": "https://example.invalid/demo/3",
+      "pubDate": "2026-01-01T10:00:00Z",
+      "expiryDate": "2099-12-31T23:59:59Z",
+      "categories": [
+        "Engineering"
+      ],
+      "employmentType": "Full Time",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": null,
+      "salaryPeriod": null,
+      "locationRestrictions": [
+        {
+          "alpha2": "ES",
+          "name": "Spain"
+        }
+      ],
+      "seniority": [
+        "Entry-level"
+      ],
+      "timezoneRestrictions": []
+    }
+  ]
+}

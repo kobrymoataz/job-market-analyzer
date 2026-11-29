@@ -1,30 +1,43 @@
-"""Pruebas de arranque de la configuración inicial del proyecto."""
+"""Pruebas de arranque y ejecución de la interfaz de comandos."""
 
+import csv
+import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class ProjectSetupTests(unittest.TestCase):
+class ProjectTests(unittest.TestCase):
     def run_app(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, str(ROOT / "main.py"), *args],
-            capture_output=True,
-            text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             check=True,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
 
     def test_application_starts(self) -> None:
         result = self.run_app()
         self.assertIn("Job Market Analyzer", result.stdout)
-        self.assertIn("La configuración inicial está lista.", result.stdout)
+        self.assertIn("Recopilación de datos implementada.", result.stdout)
 
     def test_version(self) -> None:
-        result = self.run_app("--version")
-        self.assertIn("0.1.0", result.stdout)
+        self.assertIn("0.2.0", self.run_app("--version").stdout)
+
+    def test_demo_from_command_line(self) -> None:
+        with TemporaryDirectory() as directory:
+            result = self.run_app("collect", "--demo", "--output-dir", directory)
+            self.assertIn("Ofertas guardadas: 3", result.stdout)
+            demo = Path(directory) / "ofertas_demo.csv"
+            self.assertTrue(demo.exists())
+            self.assertFalse((Path(directory) / "ofertas_raw.csv").exists())
+            with demo.open(encoding="utf-8", newline="") as file:
+                self.assertTrue(all(row["fuente"] == "DEMO_FICTICIO"
+                                    for row in csv.DictReader(file)))
 
 
 if __name__ == "__main__":
