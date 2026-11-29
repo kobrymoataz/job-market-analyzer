@@ -1,0 +1,2 @@
+# La versión v0.1.0 no requiere dependencias externas.
+# Añadir dependencias con versiones fijadas al implementar sus funcionalidades.

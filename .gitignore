@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Conjuntos de datos e informes generados
+/data/raw/
+/data/processed/
+/reports/
+
+# Archivos del IDE y del sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
