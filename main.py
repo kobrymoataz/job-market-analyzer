@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -34,6 +34,17 @@ def main() -> int:
     analyze.add_argument("--demo", action="store_true", help="Analizar solo datos ficticios")
     analyze.add_argument("--input-dir", type=Path, default=ROOT / "data" / "processed")
     analyze.add_argument("--output-dir", type=Path, default=ROOT / "reports")
+    from agents.reporter import DEFAULT_MODEL, MODELS
+    run = subparsers.add_parser("run", help="Ejecutar el sistema multiagente completo")
+    run.add_argument("--demo", action="store_true", help="Usar datos ficticios")
+    run.add_argument("--reutilizar", action="store_true", help="Usar una captura local sin consultar la API")
+    run.add_argument("--sin-ia", action="store_true", help="Generar el informe con reglas locales")
+    run.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
+    run.add_argument("--keywords", default=KEYWORDS)
+    run.add_argument("--pages", type=int, choices=range(1, 6), default=2)
+    run.add_argument("--per-page", type=int, choices=range(1, 21), default=20)
+    run.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "runs")
+    run.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw")
     args = parser.parse_args()
 
     if args.command is None:
@@ -43,7 +54,33 @@ def main() -> int:
         print("Ejecuta: python main.py collect --demo")
         print("Ejecuta: python main.py clean --demo")
         print("Ejecuta: python main.py analyze --demo")
-        print("Próximo hito: Sistema multiagente (v0.5.0)")
+        print("Sistema multiagente implementado.")
+        print("Ejecuta: python main.py run --demo --sin-ia")
+        print("Próximo hito: Panel web (v0.6.0)")
+        return 0
+
+    if args.command == "run":
+        from graph import WorkflowError, ejecutar_flujo
+        try:
+            resultado = ejecutar_flujo(demo=args.demo, reutilizar=args.reutilizar, sin_ia=args.sin_ia,
+                                        modelo=args.modelo, keywords=args.keywords, pages=args.pages,
+                                        per_page=args.per_page, output_dir=args.output_dir, raw_dir=args.raw_dir)
+        except (WorkflowError, OSError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(f"Fuente: {resultado['fuente']}")
+        for item in resultado["eventos"]:
+            print(f"[{item['agente']}] {item['decision']}: {item['detalle']}")
+        print(f"Directorio de ejecución: {resultado['directorio']}")
+        print(f"Estado: {resultado['estado']}")
+        if resultado["error"]:
+            print(f"Error: {resultado['error']}", file=sys.stderr)
+            return 1
+        meta = resultado["informe"]
+        print(f"Modo del informe: {meta['modo']}")
+        if meta["aviso"]:
+            print(f"Aviso: {meta['aviso']}")
+        print(f"Informe: {Path(resultado['directorio']) / 'informe.md'}")
         return 0
 
     if args.command == "analyze":

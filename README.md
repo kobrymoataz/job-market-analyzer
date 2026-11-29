@@ -4,12 +4,12 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión actual:** v0.4.0  
-**Estado:** Recopilación real verificada en el equipo del estudiante (40 ofertas por consulta, según la prueba realizada). Módulos de calidad y análisis implementados y probados con datos ficticios. Está pendiente confirmar el resultado de ambos módulos con la captura real del estudiante. La coordinación multiagente todavía no está implementada.
+**Versión actual:** v0.5.0  
+**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). Coordinación multiagente e informe asistido por IA implementados en v0.5.0; pendiente validar la integración LangGraph y el modelo local en el equipo del estudiante.
 
 ## 1. Descripción del proyecto
 
-Job Market Analyzer es una aplicación multiagente que se desarrollará para recopilar, procesar y analizar ofertas de empleo remoto del sector tecnológico accesibles desde España. Su objetivo es identificar las competencias y tecnologías más demandadas, explorar la distribución de las ofertas y presentar los resultados mediante un panel web sencillo.
+Job Market Analyzer es una aplicación multiagente desarrollada para recopilar, procesar y analizar ofertas de empleo remoto del sector tecnológico accesibles desde España. Su objetivo es identificar las competencias y tecnologías más demandadas, explorar la distribución de las ofertas y presentar los resultados mediante un panel web sencillo.
 
 La idea del proyecto ha sido aprobada por el profesor de la asignatura. La implementación y el alcance se irán ajustando de forma iterativa en función de sus comentarios.
 
@@ -32,43 +32,50 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | CSV | Almacenamiento inicial de datos | v0.2.0 |
 | Biblioteca estándar de Python | Validación, limpieza y control de calidad de datos | v0.3.0 |
 | Biblioteca estándar de Python (`re`, `Counter`, `csv`, `json`) | Extracción de competencias y análisis estadístico | v0.4.0 |
-| LangChain y LangGraph | Herramientas, decisiones y coordinación de agentes | v0.5.0 |
-| Ollama / Llama | Posible opción para ejecutar un LLM localmente | v0.5.0 |
+| LangGraph | Estado compartido, coordinación y transiciones condicionales | v0.5.0 |
+| LangChain (langchain-core y langchain-ollama) | Integración de mensajes y modelo local | v0.5.0 |
+| Ollama / Llama 3.2 | Decisión sobre el enfoque del informe sin API de pago | v0.5.0 |
 | Streamlit | Posible opción para el panel web | v0.6.0 |
 | Docker | Despliegue reproducible | v0.7.0 |
 
 Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. El entorno del modelo y el framework del panel web se validarán en sus respectivas versiones. RAG, ChromaDB, Laya, FastAPI y PostgreSQL son posibles ampliaciones opcionales que no forman parte del alcance inicial.
 
-## 4. Arquitectura prevista
+## 4. Arquitectura multiagente
 
-El flujo de trabajo propuesto es el siguiente:
+El flujo de trabajo de v0.5.0 se implementa en `graph.py` mediante `StateGraph` de LangGraph. Cada nodo recibe el estado compartido y devuelve cambios y una decisión observable.
 
 ```text
-Solicitud del usuario
-    |
-    v
-Coordinador LangGraph
-    |
-    v
-Agente recolector --> Fuente de ofertas permitida
-    |
-    v
-Validación de la calidad de datos
-    |        |
-    |        +--> Reintentar la recopilación o comunicar un error de validación
-    v
-Agente analizador --> Extracción de competencias y cálculo de estadísticas
-    |
-    v
-Agente de informes --> Informe asistido por IA basado en estadísticas reales
-    |
-    v
-Panel web
+START
+  |
+  v
+Recolector --> API Himalayas / DEMO / captura local
+  |                 |
+  |                 +--> Error de recopilación --> END (error)
+  v
+Validar calidad
+  |         |
+  |         +--> 0 válidas: nueva consulta real (máximo 2 intentos)
+  |         +--> Sin posibilidad de recuperación --> END (error)
+  v
+Analizador --> Estadísticas calculadas en Python
+  |         +--> Error de análisis --> END (error)
+  v
+Reporter --> LangChain + Ollama o reglas locales
+  |
+  v
+END (informe + estado.json)
 ```
 
-Los agentes tendrán responsabilidades, herramientas y reglas de decisión definidas. Los resultados numéricos se calcularán en Python; el modelo de lenguaje interpretará esos resultados en lugar de inventar estadísticas. Se limitará el número de reintentos para evitar bucles infinitos.
+Responsabilidades y decisiones:
 
-Esta arquitectura es un objetivo de diseño. En v0.4.0 se han implementado el recolector, el módulo de calidad y el módulo de análisis estadístico; todavía no hay coordinación autónoma de agentes.
+| Componente | Percepción / entrada | Acción y decisión |
+| --- | --- | --- |
+| Recolector | Consulta, modo y disponibilidad de la fuente | Recopila o reutiliza explícitamente una captura; detiene la ejecución ante errores |
+| Calidad | Esquema y validez de los registros | Limpia y valida; autoriza el análisis, solicita una nueva captura real o detiene el flujo |
+| Analizador | Ofertas limpias | Calcula estadísticas exactas; señala una cobertura baja; entrega el informe agregado |
+| Reporter | Estadísticas agregadas y calidad | Elige el enfoque y una competencia mediante LLM local, valida la decisión y genera el informe; usa reglas si la IA no responde |
+
+Se combinan agentes basados en reglas con un agente de informes asistido por un LLM. No se trata de tres LLM autónomos ni de una sociedad de agentes distribuida. Los nodos cooperan intercambiando resultados a través del estado compartido. El modelo no ejecuta código ni realiza consultas web, no recibe las descripciones originales y no calcula las cifras. Las decisiones del modelo se restringen a opciones permitidas. Las ramas condicionales y el límite de intentos impiden bucles indefinidos. El panel web se añadirá en v0.6.0.
 
 ## 5. Plan de desarrollo por versiones
 
@@ -78,9 +85,9 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | --- | --- | --- | --- | --- |
 | v0.1.0 | Configuración inicial | Estructura básica, README, entorno y pruebas de arranque | El punto de entrada y el comando de versión funcionan; las pruebas se superan | Completada |
 | v0.2.0 | Recopilación de datos | Integración de una fuente permitida y exportación de datos originales a CSV | Se recopila y guarda una muestra de ofertas reales con metadatos de la fuente | Completada (validación local real) |
-| v0.3.0 | Calidad de datos | Validación, normalización y eliminación de duplicados | Los registros de prueba inválidos y duplicados se gestionan correctamente | Implementada; validación real pendiente |
-| v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Implementada; pruebas superadas; validación real pendiente |
-| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona y gestiona un fallo de validación o una fuente no disponible | Pendiente |
+| v0.3.0 | Calidad de datos | Validación, normalización y eliminación de duplicados | Los registros de prueba inválidos y duplicados se gestionan correctamente | Completada (validación real en el equipo del estudiante) |
+| v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Completada (34 pruebas y validación real en el equipo del estudiante) |
+| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | Implementada; integración y modelo pendientes de validación local |
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Pendiente |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Pendiente |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
@@ -93,7 +100,8 @@ job-market-analyzer/
 │   ├── __init__.py
 │   ├── collector.py
 │   ├── quality.py
-│   └── analyzer.py
+│   ├── analyzer.py
+│   └── reporter.py
 ├── data/
 │   ├── README.md
 │   ├── raw/                     # Capturas locales; excluidas de Git
@@ -104,34 +112,38 @@ job-market-analyzer/
 │   ├── test_collector.py
 │   ├── test_main.py
 │   ├── test_quality.py
-│   └── test_analyzer.py
+│   ├── test_analyzer.py
+│   ├── test_graph.py
+│   └── test_reporter.py
 ├── reports/                    # Resultados locales; excluidos de Git
 ├── .env.example
 ├── .gitignore
+├── graph.py
 ├── main.py
 ├── requirements.txt
 └── README.md
 ```
 
-`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `analyzer.py` extrae menciones de competencias y calcula estadísticas de la captura limpia. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales.
+`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `analyzer.py` extrae menciones de competencias y calcula estadísticas de la captura limpia. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales. `graph.py` coordina los nodos y guarda un manifiesto de cada ejecución. `reporter.py` valida las decisiones del modelo local y genera el informe Markdown.
 
 ## 7. Instalación y ejecución
 
-Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. No se requiere Docker ni un modelo de IA en esta versión. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
+Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. Se requiere instalar LangGraph y la integración LangChain con Ollama. Docker todavía no es necesario. El modelo local es opcional para el modo de reglas; para validar el modo de IA debe instalarse Ollama y descargarse un modelo compatible. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
 
 ### Windows (PowerShell)
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py --version
 .\.venv\Scripts\python.exe main.py collect --demo
 .\.venv\Scripts\python.exe main.py clean --demo
 .\.venv\Scripts\python.exe main.py analyze --demo
+.\.venv\Scripts\python.exe main.py run --demo --sin-ia
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Si Python 3.11 no está instalado, comprueba las versiones disponibles mediante `py -0p` y usa una instalación compatible. No crees de nuevo el entorno si ya existe y funciona.
+Si Python 3.12 no está instalado, comprueba las versiones disponibles mediante `py -0p` y usa una instalación compatible. No crees de nuevo el entorno si ya existe y funciona.
 
 ### macOS / Linux
 
@@ -142,10 +154,11 @@ python3.11 -m venv .venv
 .venv/bin/python main.py collect --demo
 .venv/bin/python main.py clean --demo
 .venv/bin/python main.py analyze --demo
+.venv/bin/python main.py run --demo --sin-ia
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-La demostración debe guardar tres registros en `data/raw/ofertas_demo.csv`. Las 34 pruebas automatizadas comprueban el arranque, la versión, la recopilación simulada, el esquema CSV, los errores de red, la limpieza, la deduplicación, la separación de fuentes, la conservación de archivos originales y los resultados exactos del análisis. No consumen peticiones reales de la API. El modo de demostración debe producir tres ofertas válidas.
+La demostración debe producir tres ofertas válidas. Hay 49 pruebas automatizadas: las 34 de la versión anterior y 15 nuevas para decisiones de agentes, informe, fallos e integración. En el entorno de preparación se superaron 44 pruebas y se omitieron 5 de integración porque no fue posible instalar LangGraph y langchain-ollama allí. Tras instalar `requirements.txt` en el equipo del estudiante, se deben ejecutar las 49 sin omisiones antes de etiquetar la versión. Las pruebas utilizan datos ficticios y dobles de prueba, sin llamadas reales a Himalayas ni a un LLM. La prueba manual de Ollama se realiza aparte.
 
 ### 7.1. Fuente de datos real: Himalayas
 
@@ -154,7 +167,7 @@ La demostración debe guardar tres registros en `data/raw/ofertas_demo.csv`. Las
 - Condiciones de uso de la API: https://himalayas.app/terms (apartado 113)
 - Fuente de las ofertas: https://himalayas.app/
 
-La API pública permite buscar ofertas remotas mediante parámetros como `country`, `q`, `sort` y `page`. No requiere una cuenta, tarjeta bancaria ni clave de API para el acceso público. Existen límites de peticiones. El proyecto consulta un máximo de cinco páginas por ejecución y no realiza reintentos automáticos.
+La API pública permite buscar ofertas remotas mediante parámetros como `country`, `q`, `sort` y `page`. No requiere una cuenta, tarjeta bancaria ni clave de API para el acceso público. Existen límites de peticiones. Cada consulta utiliza un máximo de cinco páginas. El comando `run` puede realizar una segunda consulta solo si la primera captura no contiene registros válidos; no reintenta errores de red ni límites HTTP 429.
 
 El filtro `country=ES` se refiere a la disponibilidad para candidatos en España, no a la sede de la empresa ni a la ciudad de trabajo. Pueden aparecer ofertas internacionales accesibles desde España. Las restricciones horarias y los requisitos de cada oferta también deben considerarse. Por tanto, los resultados describen únicamente la muestra de empleo remoto de la fuente y no todo el mercado laboral español.
 
@@ -182,7 +195,7 @@ https://himalayas.app/jobs/api/search?country=ES&q=software%20engineer&page=1
 
 Se utiliza un tiempo de espera de 20 segundos por petición y una pausa de un segundo entre páginas. El recolector omite las ofertas cuya fecha de caducidad sea conocida y ya haya pasado. La API puede responder con un código 429 si se supera el límite; en ese caso se debe esperar y evitar realizar más consultas. No se sustituye el CSV existente si no hay resultados o la consulta falla. Si existe una captura del proveedor anterior, no debe mezclarse con la de Himalayas.
 
-Las pruebas locales no consumen peticiones reales. La conexión real se comprobó en el equipo del estudiante durante v0.2.0: tanto la búsqueda predeterminada como la búsqueda de Python guardaron 40 ofertas cada una. La segunda captura sustituyó la primera. No se han utilizado esos datos reales para las pruebas de limpieza y análisis de esta distribución.
+Las pruebas locales no consumen peticiones reales. La conexión real se comprobó en el equipo del estudiante durante v0.2.0: tanto la búsqueda predeterminada como la búsqueda de Python guardaron 40 ofertas cada una. La segunda captura sustituyó la primera. En la prueba local comunicada de v0.4.0 se recogieron y limpiaron 40 registros reales, sin duplicados ni inválidos; el análisis identificó 29 empresas y 49 competencias distintas. Estas cifras corresponden a esa captura, no a todas las futuras consultas.
 
 ### 7.3. Esquema de datos
 
@@ -247,7 +260,7 @@ El informe JSON contiene el total de registros, válidos, inválidos y duplicado
 
 La limpieza no modifica los archivos originales. Los archivos de salida se sustituyen individualmente mediante escritura temporal. Si no quedan ofertas válidas, se genera un CSV con solo la cabecera y un informe, y el comando devuelve un código de error. Si falta la entrada o es incompatible, se informa del error; no se debe utilizar una salida anterior como si fuera el resultado de esa ejecución. Actualiza la captura y vuelve a limpiar antes de presentar ofertas vigentes. Los datos y los informes generados están excluidos de Git.
 
-La calidad de datos utiliza únicamente la biblioteca estándar de Python, sin nuevas dependencias, cuentas ni servicios de pago. Las reglas son heurísticas reproducibles, no una verificación externa de que cada anuncio sea auténtico o esté disponible. La validación con la captura real se debe realizar localmente antes de etiquetar v0.3.0.
+La calidad de datos utiliza únicamente la biblioteca estándar de Python, sin nuevas dependencias, cuentas ni servicios de pago. Las reglas son heurísticas reproducibles, no una verificación externa de que cada anuncio sea auténtico o esté disponible. La limpieza con datos reales se verificó en el equipo del estudiante durante la validación de v0.4.0.
 
 ### 7.5. Análisis de datos (v0.4.0)
 
@@ -297,23 +310,109 @@ Get-Content reports/analisis.json -Encoding UTF8
 Import-Csv reports/competencias.csv | Format-Table
 ```
 
-Todos los informes generados están excluidos de Git. Se mantienen localmente, junto con la atribución a Himalayas y los metadatos de la muestra. El análisis de una búsqueda específica como `Python` no representa la demanda de todas las tecnologías; las estadísticas describen exclusivamente las ofertas encontradas por esa consulta. Las cifras se reutilizarán en LangGraph y el panel web sin delegar su cálculo a un LLM.
+Todos los informes generados están excluidos de Git. Se mantienen localmente, junto con la atribución a Himalayas y los metadatos de la muestra. El análisis de una búsqueda específica como `Python` no representa la demanda de todas las tecnologías; las estadísticas describen exclusivamente las ofertas encontradas por esa consulta. Las cifras se reutilizan en LangGraph y se mostrarán en el panel web sin delegar su cálculo a un LLM.
+
+### 7.6. Sistema multiagente (v0.5.0)
+
+Se mantiene la interfaz anterior (`collect`, `clean`, `analyze`). El nuevo comando `run` ejecuta automáticamente todas las etapas mediante el grafo. Cada ejecución genera su propio directorio, sin sobrescribir las capturas anteriores ni mezclar datos reales y demo.
+
+#### Prueba de coordinación sin IA ni red
+
+```powershell
+python main.py run --demo --sin-ia
+python -m unittest discover -s tests -v
+```
+
+El flujo esperado tiene cuatro eventos: `recolector/validar`, `calidad/analizar`, `analizador/informar`, `reporter/finalizar`. Debe terminar en `Estado: completado` y `Modo del informe: reglas`. Esta prueba requiere LangGraph instalado aunque no utilice un modelo. Los tres registros y las cifras de la demostración son ficticios.
+
+#### Preparar Ollama localmente (Windows)
+
+Descarga e instala Ollama desde https://ollama.com/download/windows, abre la aplicación y abre una nueva terminal. Usa únicamente modelos locales y no necesitas una clave de API ni cuenta de servicios en la nube.
+
+```powershell
+ollama --version
+ollama pull llama3.2:3b
+ollama list
+python main.py run --demo
+```
+
+El modelo de 3B ocupa aproximadamente 2 GB de descarga; la memoria necesaria depende del equipo. Si el equipo tiene pocos recursos, descarga `llama3.2:1b` (aproximadamente 1,3 GB) y ejecuta:
+
+```powershell
+ollama pull llama3.2:1b
+python main.py run --demo --modelo llama3.2:1b
+```
+
+La integración utiliza `ChatOllama` y mensajes de LangChain en `http://127.0.0.1:11434`. El modelo elige una competencia existente entre las diez primeras y un enfoque (`especializacion`, `diversificacion` o `ampliar_muestra`). El resultado JSON se valida contra una lista permitida y se genera el texto factual mediante Python. Solo se envían estadísticas agregadas al servidor local. Los conteos y porcentajes no proceden del modelo. Si falla el servidor, hay un timeout, no hay competencias o la respuesta es inválida, se registra el aviso y se genera un informe de reglas. El modo `ollama` solo se declara si se ha aceptado una respuesta válida. El modo `reglas` no demuestra que la IA haya funcionado.
+
+#### Ejecución con datos reales
+
+Reutiliza la captura previa si quieres evitar una petición adicional:
+
+```powershell
+python main.py run --reutilizar
+```
+
+Para realizar una consulta real nueva:
+
+```powershell
+python main.py run --pages 2
+```
+
+Para una búsqueda específica o para desactivar explícitamente la IA:
+
+```powershell
+python main.py run --keywords "Python" --pages 1 --sin-ia
+```
+
+`--reutilizar` copia una captura local ya existente y no usa los parámetros de búsqueda para cambiarla. El informe no garantiza la vigencia actual de esa captura. `--demo` usa exclusivamente datos de prueba. Cada consulta realiza hasta cinco peticiones de página y respeta los errores de límite. Solo se permite una consulta adicional cuando la validación de una captura real nueva devuelve cero registros válidos; no se reintentan errores HTTP, incluido 429. Si no queda ninguna oferta válida, el grafo termina con error sin analizar ni usar resultados de otra ejecución.
+
+#### Archivos y trazabilidad
+
+```text
+reports/runs/<real_o_demo_fecha_id>/
+  raw/intento_1/ofertas_raw.csv        # o ofertas_demo.csv
+  processed/intento_1/ofertas_clean.csv
+  processed/intento_1/calidad.json
+  analisis.json
+  competencias.csv
+  informe.md
+  estado.json
+```
+
+Si hay un segundo intento se conservan ambos en subcarpetas separadas. Un fallo puede dejar una salida parcial, pero `estado.json` identifica la ejecución como `error` y se debe descartar como resultado completo. Los archivos de resultados solo se guardan localmente y están ignorados por Git. En PowerShell puedes consultar la última ejecución (también verifica que corresponda a la fuente deseada):
+
+```powershell
+$run = Get-ChildItem reports/runs -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+Get-Content (Join-Path $run.FullName estado.json) -Encoding UTF8
+Get-Content (Join-Path $run.FullName informe.md) -Encoding UTF8
+```
+
+El manifiesto incluye el estado final, fuente, número de intentos, error si existe, eventos y modo del informe. Los eventos son decisiones observables, no razonamientos internos del LLM. No se publican las capturas ni los informes generados en GitHub. Se recomienda no activar servicios de trazado en la nube.
+
+Referencias técnicas:
+
+- LangGraph: https://docs.langchain.com/oss/python/langgraph/graph-api
+- Integración ChatOllama: https://docs.langchain.com/oss/python/integrations/chat/ollama
+- Ollama y modelos Llama 3.2: https://ollama.com/library/llama3.2
+
+Antes de etiquetar v0.5.0, valida las 49 pruebas, el grafo en modo demo, una ejecución real y el modo `ollama` (si el equipo lo permite). Documenta cualquier limitación que obligue a utilizar el modo de reglas. La coordinación se implementa con LangGraph real; no hay una simulación que lo sustituya si falta la dependencia.
 
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Antes de avanzar, comprueba que la versión v0.3.0 se haya registrado correctamente. Tras copiar v0.4.0 al repositorio existente, ejecutar la limpieza y el análisis con datos reales y superar las pruebas:
+Antes de avanzar, comprueba que la versión v0.4.0 se haya registrado correctamente. Tras copiar v0.5.0 al repositorio existente, instalar las dependencias y validar el grafo y las pruebas:
 
 ```bash
 git status
 git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv data/processed/calidad.json reports/analisis.json reports/competencias.csv .env
 git add .
 git diff --cached --stat
-git commit -m "feat: implementar el análisis de competencias y estadísticas"
-git tag -a v0.4.0 -m "Análisis de datos"
+git commit -m "feat: coordinar los agentes mediante LangGraph y Ollama"
+git tag -a v0.5.0 -m "Sistema multiagente"
 git push origin main
-git push origin v0.4.0
+git push origin v0.5.0
 ```
 
 Revisa los archivos preparados antes del commit. No incluyas las capturas reales ni las salidas procesadas. No sobrescribas etiquetas ya publicadas. Se recomienda mantener el repositorio privado para el proyecto académico.
@@ -333,4 +432,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-La versión v0.5.0 se centrará en integrar el recolector, la calidad de datos y el analizador en un flujo multiagente coordinado mediante LangGraph, con un agente de informes basado en resultados calculados. Antes de avanzar, se debe comprobar que la limpieza y el análisis funcionan con una captura real. El panel web y Docker se añadirán en sus versiones previstas.
+La versión v0.6.0 incorporará un panel web que permita ejecutar y explorar los resultados del grafo, consultar el ranking de competencias, las estadísticas y el informe, y distinguir claramente los datos demo de los reales y los modos de reglas e IA. Docker se incorporará en v0.7.0. Antes de avanzar, se debe validar la integración de v0.5.0 en el equipo del estudiante.

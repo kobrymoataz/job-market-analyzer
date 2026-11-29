@@ -25,3 +25,7 @@ No se incluyen archivos de datos reales en la distribución ni en GitHub. Todos 
 El comando `python main.py analyze` utiliza la captura limpia y genera `reports/analisis.json` y `reports/competencias.csv`. En el modo `--demo` genera `reports/analisis_demo.json` y `reports/competencias_demo.csv`. No modifica los datos procesados. Los informes contienen estadísticas agregadas, la fuente, la consulta y la huella de la entrada, no los textos de las ofertas. Se conservan localmente y están excluidos de Git.
 
 Las frecuencias de competencias se calculan por oferta, no por número de repeticiones. La muestra corresponde a empleo remoto accesible desde España, no al mercado laboral español completo. Ejecuta `clean` antes de `analyze` para obtener un resultado coherente con la captura elegida.
+
+## Ejecuciones multiagente (v0.5.0)
+
+El comando `python main.py run` crea una captura aislada en `reports/runs/`, con los datos originales de cada intento, los datos limpios, estadísticas agregadas, `informe.md` y `estado.json`. `--reutilizar` copia la captura previa de `data/raw/` sin modificarla. `--demo` utiliza exclusivamente datos ficticios. Comprueba el estado final antes de utilizar los resultados. El modelo local recibe solo datos agregados; las cifras se calculan en Python. Los directorios generados no se incluyen en el repositorio.
