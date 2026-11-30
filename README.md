@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión actual:** v0.5.0  
-**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). Coordinación multiagente e informe asistido por IA implementados en v0.5.0; pendiente validar la integración LangGraph y el modelo local en el equipo del estudiante.
+**Versión actual:** v0.6.0  
+**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). En v0.5.0 se validaron 49 pruebas y el flujo demo con LangGraph en el equipo del estudiante. El panel Streamlit de v0.6.0 está implementado; pendiente verificar la interfaz y el uso de Ollama real. No se ha confirmado la etiqueta v0.5.0.
 
 ## 1. Descripción del proyecto
 
@@ -35,7 +35,7 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | LangGraph | Estado compartido, coordinación y transiciones condicionales | v0.5.0 |
 | LangChain (langchain-core y langchain-ollama) | Integración de mensajes y modelo local | v0.5.0 |
 | Ollama / Llama 3.2 | Decisión sobre el enfoque del informe sin API de pago | v0.5.0 |
-| Streamlit | Posible opción para el panel web | v0.6.0 |
+| Streamlit | Panel web local, gráficos, filtros, historial y exportación | v0.6.0 |
 | Docker | Despliegue reproducible | v0.7.0 |
 
 Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. El entorno del modelo y el framework del panel web se validarán en sus respectivas versiones. RAG, ChromaDB, Laya, FastAPI y PostgreSQL son posibles ampliaciones opcionales que no forman parte del alcance inicial.
@@ -75,7 +75,7 @@ Responsabilidades y decisiones:
 | Analizador | Ofertas limpias | Calcula estadísticas exactas; señala una cobertura baja; entrega el informe agregado |
 | Reporter | Estadísticas agregadas y calidad | Elige el enfoque y una competencia mediante LLM local, valida la decisión y genera el informe; usa reglas si la IA no responde |
 
-Se combinan agentes basados en reglas con un agente de informes asistido por un LLM. No se trata de tres LLM autónomos ni de una sociedad de agentes distribuida. Los nodos cooperan intercambiando resultados a través del estado compartido. El modelo no ejecuta código ni realiza consultas web, no recibe las descripciones originales y no calcula las cifras. Las decisiones del modelo se restringen a opciones permitidas. Las ramas condicionales y el límite de intentos impiden bucles indefinidos. El panel web se añadirá en v0.6.0.
+Se combinan agentes basados en reglas con un agente de informes asistido por un LLM. No se trata de tres LLM autónomos ni de una sociedad de agentes distribuida. Los nodos cooperan intercambiando resultados a través del estado compartido. El modelo no ejecuta código ni realiza consultas web, no recibe las descripciones originales y no calcula las cifras. Las decisiones del modelo se restringen a opciones permitidas. Las ramas condicionales y el límite de intentos impiden bucles indefinidos. El panel web de v0.6.0 llama al mismo grafo sin duplicar la lógica de los agentes.
 
 ## 5. Plan de desarrollo por versiones
 
@@ -87,8 +87,8 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.2.0 | Recopilación de datos | Integración de una fuente permitida y exportación de datos originales a CSV | Se recopila y guarda una muestra de ofertas reales con metadatos de la fuente | Completada (validación local real) |
 | v0.3.0 | Calidad de datos | Validación, normalización y eliminación de duplicados | Los registros de prueba inválidos y duplicados se gestionan correctamente | Completada (validación real en el equipo del estudiante) |
 | v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Completada (34 pruebas y validación real en el equipo del estudiante) |
-| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | Implementada; integración y modelo pendientes de validación local |
-| v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Pendiente |
+| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | 49 pruebas superadas y demo LangGraph validada; Ollama y etiqueta pendientes de confirmar |
+| v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Implementada; pendiente prueba de interfaz local |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Pendiente |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
@@ -114,21 +114,28 @@ job-market-analyzer/
 │   ├── test_quality.py
 │   ├── test_analyzer.py
 │   ├── test_graph.py
-│   └── test_reporter.py
+│   ├── test_reporter.py
+│   ├── test_panel_data.py
+│   └── test_panel_ui.py
+├── .streamlit/
+│   └── config.toml
 ├── reports/                    # Resultados locales; excluidos de Git
 ├── .env.example
 ├── .gitignore
+├── app.py
+├── panel.py
+├── panel_data.py
 ├── graph.py
 ├── main.py
 ├── requirements.txt
 └── README.md
 ```
 
-`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `analyzer.py` extrae menciones de competencias y calcula estadísticas de la captura limpia. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales. `graph.py` coordina los nodos y guarda un manifiesto de cada ejecución. `reporter.py` valida las decisiones del modelo local y genera el informe Markdown.
+`collector.py` consulta la API, mapea los campos recibidos y escribe el CSV. `quality.py` valida las capturas, normaliza valores y genera un informe. `analyzer.py` extrae menciones de competencias y calcula estadísticas de la captura limpia. `main.py` proporciona la interfaz de comandos y controla los errores. El archivo JSON contiene tres ejemplos ficticios para pruebas reproducibles, no ofertas reales. `app.py` inicia Streamlit, `panel.py` presenta la interfaz y llama a `ejecutar_flujo`, y `panel_data.py` verifica y prepara los informes locales. `graph.py` coordina los nodos y guarda un manifiesto de cada ejecución. `reporter.py` valida las decisiones del modelo local y genera el informe Markdown.
 
 ## 7. Instalación y ejecución
 
-Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. Se requiere instalar LangGraph y la integración LangChain con Ollama. Docker todavía no es necesario. El modelo local es opcional para el modo de reglas; para validar el modo de IA debe instalarse Ollama y descargarse un modelo compatible. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
+Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. Se requiere instalar LangGraph, la integración LangChain con Ollama y Streamlit. Docker todavía no es necesario. El modelo local es opcional para el modo de reglas; para validar el modo de IA debe instalarse Ollama y descargarse un modelo compatible. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
 
 ### Windows (PowerShell)
 
@@ -310,7 +317,7 @@ Get-Content reports/analisis.json -Encoding UTF8
 Import-Csv reports/competencias.csv | Format-Table
 ```
 
-Todos los informes generados están excluidos de Git. Se mantienen localmente, junto con la atribución a Himalayas y los metadatos de la muestra. El análisis de una búsqueda específica como `Python` no representa la demanda de todas las tecnologías; las estadísticas describen exclusivamente las ofertas encontradas por esa consulta. Las cifras se reutilizan en LangGraph y se mostrarán en el panel web sin delegar su cálculo a un LLM.
+Todos los informes generados están excluidos de Git. Se mantienen localmente, junto con la atribución a Himalayas y los metadatos de la muestra. El análisis de una búsqueda específica como `Python` no representa la demanda de todas las tecnologías; las estadísticas describen exclusivamente las ofertas encontradas por esa consulta. Las cifras se reutilizan en LangGraph y se muestran en el panel web sin delegar su cálculo a un LLM.
 
 ### 7.6. Sistema multiagente (v0.5.0)
 
@@ -398,21 +405,68 @@ Referencias técnicas:
 
 Antes de etiquetar v0.5.0, valida las 49 pruebas, el grafo en modo demo, una ejecución real y el modo `ollama` (si el equipo lo permite). Documenta cualquier limitación que obligue a utilizar el modo de reglas. La coordinación se implementa con LangGraph real; no hay una simulación que lo sustituya si falta la dependencia.
 
+### 7.7. Panel web (v0.6.0)
+
+El panel es una interfaz local en español que utiliza directamente `ejecutar_flujo` de `graph.py`. Los comandos `collect`, `clean`, `analyze` y `run` siguen disponibles. No necesita cuentas, claves de API, servicios de alojamiento ni suscripciones. Las dependencias se instalan una vez; el modo demo sin IA funciona sin red tras instalarlas.
+
+#### Inicio rápido (Windows PowerShell)
+
+Desde el repositorio original que contiene `.git` y `app.py`:
+
+```powershell
+python main.py --version
+python -m pip install -r requirements.txt
+python -m pip check
+python -m streamlit run app.py
+```
+
+Si utilizas un entorno virtual, sustituye `python` por `.\.venv\Scripts\python.exe`. Abre http://localhost:8501 en tu navegador si no se abre automáticamente. Si el puerto está ocupado, utiliza `python -m streamlit run app.py --server.port 8502` y abre http://localhost:8502. Para detener Streamlit, pulsa Ctrl+C en la terminal. La configuración de `.streamlit/config.toml` limita el acceso a la máquina local y desactiva las estadísticas de uso de Streamlit. No se debe exponer el panel a Internet: no incluye autenticación ni control de acceso multiusuario.
+
+#### Uso del panel
+
+1. Selecciona **Demostración** y deja desactivada la opción **Usar IA local (Ollama)**. Pulsa **Ejecutar sistema multiagente**. Deben aparecer tres ofertas, tres empresas, siete competencias y una cobertura del 100 %. Python aparece en dos ofertas (66,67 %). Estos resultados son ficticios.
+2. En **Captura local**, el sistema copia `data/raw/ofertas_raw.csv`, si existe, y ejecuta la validación y el análisis. No realiza una consulta a Himalayas. La fecha y las palabras clave mostradas proceden de la captura, no de los parámetros desactivados de la interfaz.
+3. En **Himalayas: nueva consulta**, introduce las palabras clave, páginas (1 a 5) y el máximo de ofertas por página (1 a 20). Solo se inicia la recopilación al enviar el formulario. El resultado depende de la fuente y puede contener menos ofertas de las solicitadas. El grafo conserva su política de recuperación limitada y detención ante errores de la API.
+4. Para usar IA, inicia Ollama, comprueba `ollama list` y activa **Usar IA local (Ollama)**. Elige un modelo local admitido. El panel indica si el modo final es `ollama` o `reglas` y muestra cualquier aviso de respaldo. Un informe en modo reglas no demuestra que Ollama haya funcionado.
+5. Usa **Historial de ejecuciones** para seleccionar una ejecución finalizada, incluso si se generó mediante la CLI en v0.5.0. No se vuelve a consultar la API ni el modelo al cambiar de ejecución, pestaña o filtro. Los datos demo están identificados expresamente y no se mezclan con datos reales. Si falla el inicio, el resultado previo queda oculto hasta volver al historial de forma explícita. Si el manifiesto indica error, se muestran el error y los eventos, no las estadísticas parciales.
+
+| Pestaña | Contenido |
+| --- | --- |
+| Competencias | Ranking, barras horizontales, filtro textual, límite de resultados y CSV del ranking completo |
+| Distribuciones | Categorías, tipos de contrato, experiencia, disponibilidad de salarios y valores ausentes |
+| Calidad | Recuentos del intento final, motivos de rechazo, correcciones y valores ausentes |
+| Informe | Informe Markdown, descarga del informe y estadísticas agregadas JSON |
+| Agentes | Registro de decisiones, fechas UTC e intentos de recopilación |
+
+Los filtros del ranking solo cambian la visualización: el denominador sigue siendo el total de ofertas de la ejecución seleccionada. No se filtran las ofertas originales ni se recalculan las métricas globales. Se visualizan recuentos y porcentajes calculados por Python, no cifras generadas por el LLM. No se ofrecen descargas de las descripciones originales; las exportaciones agregadas son para uso académico local, respetando las condiciones de Himalayas. El panel revisa fuente, estado, totales y porcentajes antes de mostrar los informes completos; no reconstruye ni audita criptográficamente todos los archivos.
+
+#### Validación y pruebas de v0.6.0
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Hay 63 pruebas: las 49 anteriores, 10 pruebas de lectura y validación de resultados del panel y 4 pruebas de interfaz con `streamlit.testing.v1.AppTest`. En el entorno de preparación se superaron 54 pruebas y se omitieron 9 por no estar disponibles Streamlit, LangGraph y LangChain-Ollama. No se pudo iniciar el navegador ni validar una ejecución real de Ollama en ese entorno. Las pruebas omitidas deben ejecutarse en el equipo del estudiante tras instalar las dependencias. El objetivo es `Ran 63 tests` seguido de `OK` sin omisiones.
+
+Comprobación manual: iniciar el panel, ejecutar DEMO sin IA, probar un filtro, abrir las cinco pestañas y cambiar de ejecución en el historial. Después reutilizar la captura real y comprobar que la fuente y la fecha son correctas. Probar también el modo Ollama, si está instalado. No crear la etiqueta v0.6.0 hasta validar las funciones principales y documentar las limitaciones.
+
+Referencias: https://docs.streamlit.io/ y https://docs.streamlit.io/develop/concepts/app-testing.
+
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Antes de avanzar, comprueba que la versión v0.4.0 se haya registrado correctamente. Tras copiar v0.5.0 al repositorio existente, instalar las dependencias y validar el grafo y las pruebas:
+Antes de copiar v0.6.0 comprueba que la versión v0.5.0 se haya registrado correctamente. Tras copiar v0.6.0 al repositorio existente, instalar las dependencias y validar la interfaz y las pruebas:
 
 ```bash
 git status
 git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv data/processed/calidad.json reports/analisis.json reports/competencias.csv .env
 git add .
 git diff --cached --stat
-git commit -m "feat: coordinar los agentes mediante LangGraph y Ollama"
-git tag -a v0.5.0 -m "Sistema multiagente"
+git commit -m "feat: incorporar el panel web de análisis con Streamlit"
+git tag -a v0.6.0 -m "Panel web"
 git push origin main
-git push origin v0.5.0
+git push origin v0.6.0
 ```
 
 Revisa los archivos preparados antes del commit. No incluyas las capturas reales ni las salidas procesadas. No sobrescribas etiquetas ya publicadas. Se recomienda mantener el repositorio privado para el proyecto académico.
@@ -432,4 +486,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-La versión v0.6.0 incorporará un panel web que permita ejecutar y explorar los resultados del grafo, consultar el ranking de competencias, las estadísticas y el informe, y distinguir claramente los datos demo de los reales y los modos de reglas e IA. Docker se incorporará en v0.7.0. Antes de avanzar, se debe validar la integración de v0.5.0 en el equipo del estudiante.
+La versión v0.7.0 incorporará Docker, configuración reproducible del servicio web, persistencia local de datos e informes y pruebas de extremo a extremo. Se deberá verificar la comunicación con Ollama desde el contenedor. Antes de avanzar, valida v0.6.0 en el equipo del estudiante y registra las limitaciones de las pruebas.

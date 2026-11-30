@@ -1,3 +1,4 @@
 requests==2.32.5
 langgraph==1.0.5
 langchain-ollama==1.0.1
+streamlit==1.52.2

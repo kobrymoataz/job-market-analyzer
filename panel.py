@@ -1,0 +1,193 @@
+"""Interfaz Streamlit del sistema multiagente. Sin consultas durante la navegación."""
+
+import json
+from pathlib import Path
+
+from agents.collector import KEYWORDS
+from agents.reporter import MODELS
+from graph import ROOT, WorkflowError, ejecutar_flujo
+from panel_data import PanelError, cargar_resultados, csv_competencias, filtrar_competencias, historial
+from main import VERSION
+
+
+def render(output_dir: Path | None = None, raw_dir: Path | None = None):
+    import streamlit as st
+
+    output_dir = ROOT / "reports" / "runs" if output_dir is None else output_dir
+    raw_dir = ROOT / "data" / "raw" if raw_dir is None else raw_dir
+    st.set_page_config(page_title="Job Market Analyzer", page_icon="📊", layout="wide")
+    st.title("Job Market Analyzer")
+    st.caption(f"Sistemas Multiagentes · UCLM · v{VERSION}")
+    st.markdown("Análisis de competencias en ofertas de empleo remoto accesibles desde España.")
+
+    with st.sidebar:
+        st.header("Nueva ejecución")
+        origen = st.radio("Fuente de datos", ("Demostración", "Captura local", "Himalayas: nueva consulta"), key="origen")
+        demo = origen == "Demostración"
+        reutilizar = origen == "Captura local"
+        nueva = not demo and not reutilizar
+        if demo:
+            st.caption("3 ofertas ficticias. Sin consultas a Himalayas.")
+        elif reutilizar:
+            st.caption("Reutiliza data/raw/ofertas_raw.csv. La vigencia actual no está garantizada.")
+            if not (raw_dir / "ofertas_raw.csv").is_file():
+                st.warning("No existe una captura real local. Elige una consulta nueva o ejecuta collect primero.")
+        else:
+            st.caption("Consulta la API pública de Himalayas. Solo al pulsar Ejecutar.")
+        con_ia = st.checkbox("Usar IA local (Ollama)", value=False, key="con_ia")
+        with st.form("configuracion"):
+            keywords = st.text_input("Palabras clave", value=KEYWORDS, disabled=not nueva, max_chars=200)
+            pages = st.slider("Páginas", 1, 5, 2, disabled=not nueva)
+            per_page = st.slider("Ofertas por página (máximo)", 1, 20, 20, disabled=not nueva)
+            modelo = st.selectbox("Modelo local", MODELS, disabled=not con_ia)
+            submit = st.form_submit_button("Ejecutar sistema multiagente", type="primary", disabled=reutilizar and not (raw_dir / "ofertas_raw.csv").is_file())
+        st.caption("Sin IA se usan reglas. Con IA, si Ollama falla, se informa del modo de respaldo real.")
+        st.divider()
+        st.markdown("Fuente real: [Himalayas](https://himalayas.app/)")
+        st.caption("Uso académico local. No publicar las capturas de ofertas.")
+
+    if submit:
+        # Una ejecución fallida no debe mostrar como nueva la selección anterior.
+        st.session_state["ultimo_error"] = None
+        st.session_state["ejecucion_elegida"] = None
+        try:
+            with st.spinner("Ejecutando recolector, calidad, analizador y reporter..."):
+                resultado = ejecutar_flujo(demo=demo, reutilizar=reutilizar, sin_ia=not con_ia,
+                                           modelo=modelo, keywords=keywords if nueva else KEYWORDS,
+                                           pages=pages if nueva else 2, per_page=per_page if nueva else 20,
+                                           output_dir=output_dir, raw_dir=raw_dir)
+            st.session_state["ejecucion_elegida"] = Path(resultado["directorio"]).name
+        except (WorkflowError, OSError, ValueError) as exc:
+            st.session_state["ultimo_error"] = str(exc)
+
+    if st.session_state.get("ultimo_error"):
+        st.error("No se pudo iniciar la ejecución: " + st.session_state["ultimo_error"])
+        if not st.button("Volver al historial", key="volver_historial"):
+            return
+        st.session_state["ultimo_error"] = None
+
+    try:
+        runs = historial(output_dir)
+    except OSError:
+        st.error("No se puede leer el historial local.")
+        return
+    if submit and st.session_state.get("ejecucion_elegida") not in dict(runs):
+        st.session_state["ultimo_error"] = "El manifiesto de la nueva ejecución no está disponible."
+        st.error(st.session_state["ultimo_error"])
+        return
+    if not runs:
+        st.info("Selecciona Demostración en la barra lateral y pulsa Ejecutar sistema multiagente para empezar.")
+        st.markdown("**Flujo:** Recolector → Control de calidad → Analizador → Reporter")
+        return
+
+    st.subheader("Historial de ejecuciones")
+    estados = dict(runs)
+    def etiqueta(nombre):
+        estado = estados[nombre]
+        origen_texto = "DEMO" if estado["demo"] else "REAL"
+        fecha = estado["fecha_fin_utc"][:19].replace("T", " ")
+        return f"{origen_texto} | {fecha} UTC | {estado['estado']} | {nombre[-8:]}"
+
+    opciones = list(estados)
+    if st.session_state.get("ejecucion_elegida") not in opciones:
+        st.session_state["ejecucion_elegida"] = opciones[0]
+    nombre = st.selectbox("Ejecución guardada", opciones, format_func=etiqueta, key="ejecucion_elegida")
+    estado = estados[nombre]
+    st.caption(f"Identificador: {nombre}")
+    if estado["demo"]:
+        st.warning("DEMO: datos ficticios. No son estadísticas del mercado laboral real.")
+    else:
+        st.info("Datos reales de Himalayas. Muestra de empleo remoto, no representativa de todo el mercado español.")
+        if estado.get("reutilizar"):
+            st.caption("Captura local reutilizada; comprueba la fecha de recopilación.")
+    if estado["estado"] == "error":
+        st.error("Ejecución fallida: " + str(estado.get("error") or "Error no especificado."))
+        st.caption("No se muestran estadísticas ni informes de una ejecución fallida.")
+        mostrar_eventos(st, estado)
+        return
+    try:
+        datos = cargar_resultados(output_dir, nombre)
+    except PanelError as exc:
+        st.error(str(exc))
+        mostrar_eventos(st, estado)
+        return
+    analisis, calidad = datos["analisis"], datos["calidad"]
+    resumen = analisis["resumen"]
+    meta = estado["informe"]
+    st.success("Ejecución completada")
+    if meta["modo"] == "ollama":
+        st.caption(f"Informe: Ollama local ({meta.get('modelo') or 'modelo no registrado'}).")
+    else:
+        st.caption("Informe: reglas locales (sin decisión de IA aceptada).")
+    if meta.get("aviso"):
+        st.info(str(meta["aviso"]))
+    if resumen["total_ofertas"] < 50:
+        st.caption("Muestra pequeña; las frecuencias son descriptivas y no deben generalizarse.")
+    columnas = st.columns(4)
+    for col, label, value in zip(columnas, ("Ofertas analizadas", "Empresas conocidas", "Competencias", "Cobertura de competencias"),
+                                 (resumen["total_ofertas"], resumen["empresas_distintas_conocidas"], resumen["competencias_distintas_detectadas"], f"{resumen['cobertura_competencias_porcentaje']:.2f} %")):
+        col.metric(label, value)
+    st.caption("Consulta: " + ", ".join(analisis.get("consultas") or ["No registrada"]))
+    st.caption("Captura UTC: " + ", ".join(analisis.get("fechas_recopilacion_utc") or ["No registrada"]))
+    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes"])
+    with tabs[0]:
+        st.subheader("Competencias más mencionadas")
+        st.caption("Porcentaje de ofertas de la muestra completa que mencionan cada competencia. Las competencias pueden coexistir.")
+        filtro = st.text_input("Filtrar competencia", key="filtro_competencia")
+        limite = st.selectbox("Máximo de competencias visibles", (5, 10, 20, 53), index=1, key="limite_competencias")
+        ranking = filtrar_competencias(analisis["competencias"], filtro, limite)
+        if ranking:
+            # Las barras conservan el orden del ranking y el porcentaje original.
+            st.bar_chart({"Competencia": [r["competencia"] for r in ranking],
+                          "Porcentaje": [r["porcentaje"] for r in ranking]},
+                         x="Competencia", y="Porcentaje", horizontal=True, sort=False, color="#286F9D")
+            st.dataframe(ranking, hide_index=True)
+        else:
+            st.info("No hay competencias que coincidan con el filtro.")
+        st.download_button("Descargar ranking completo (CSV)", csv_competencias(analisis["competencias"]).encode("utf-8-sig"),
+                           file_name=f"{nombre}_competencias.csv", mime="text/csv", key="descargar_ranking")
+        st.caption("Una mención no equivale necesariamente a un requisito obligatorio. El filtro visual no recalcula los porcentajes.")
+    with tabs[1]:
+        st.subheader("Características de las ofertas")
+        for titulo, key in (("Categorías", "categorias"), ("Tipos de contrato", "tipos_contrato"), ("Niveles de experiencia", "seniority")):
+            st.markdown(f"**{titulo}**")
+            filas = analisis[key]
+            if filas:
+                principales = filas[:10]
+                st.bar_chart({"Nombre": [r["nombre"] for r in principales],
+                              "Ofertas": [r["ofertas"] for r in principales]},
+                             x="Nombre", y="Ofertas", horizontal=True, sort=False, color="#286F9D")
+                st.dataframe(filas, hide_index=True)
+            else:
+                st.caption("Sin información disponible.")
+        st.metric("Ofertas con salario informado", f"{resumen['ofertas_con_salario_informado']} / {resumen['total_ofertas']}")
+        st.caption("No se calculan medias salariales mezclando monedas o periodos. Las categorías y niveles pueden coexistir.")
+        with st.expander("Valores ausentes en el análisis"):
+            st.json(analisis.get("valores_ausentes", {}))
+    with tabs[2]:
+        st.subheader("Control de calidad")
+        cols = st.columns(4)
+        for col, label, key in zip(cols, ("Entrada", "Válidas", "Duplicadas", "Inválidas"),
+                                   ("registros_entrada", "registros_validos", "duplicados_eliminados", "registros_invalidos")):
+            col.metric(label, calidad[key])
+        st.caption(f"Datos del intento final ({estado['intentos']}). Los intentos anteriores se conservan localmente.")
+        for label, key in (("Motivos de rechazo", "motivos_rechazo"), ("Correcciones", "correcciones"), ("Valores ausentes", "valores_ausentes_en_validos")):
+            with st.expander(label):
+                st.json(calidad.get(key, {}))
+    with tabs[3]:
+        st.subheader("Informe de empleo")
+        st.markdown(datos["informe"], unsafe_allow_html=False)
+        st.download_button("Descargar informe (Markdown)", datos["informe"], file_name=f"{nombre}_informe.md", mime="text/markdown")
+        st.download_button("Descargar análisis (JSON)", json.dumps(analisis, ensure_ascii=False, indent=2), file_name=f"{nombre}_analisis.json", mime="application/json")
+    with tabs[4]:
+        mostrar_eventos(st, estado)
+        st.caption("Los eventos reflejan decisiones observables del grafo, no razonamiento interno del modelo.")
+
+
+def mostrar_eventos(st, estado: dict):
+    st.subheader("Decisiones de los agentes")
+    if estado["eventos"]:
+        st.dataframe(estado["eventos"], hide_index=True)
+    else:
+        st.caption("Sin eventos registrados.")
+    st.caption(f"Intentos de recopilación: {estado.get('intentos', 0)}")

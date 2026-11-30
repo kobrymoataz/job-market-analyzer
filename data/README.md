@@ -29,3 +29,7 @@ Las frecuencias de competencias se calculan por oferta, no por número de repeti
 ## Ejecuciones multiagente (v0.5.0)
 
 El comando `python main.py run` crea una captura aislada en `reports/runs/`, con los datos originales de cada intento, los datos limpios, estadísticas agregadas, `informe.md` y `estado.json`. `--reutilizar` copia la captura previa de `data/raw/` sin modificarla. `--demo` utiliza exclusivamente datos ficticios. Comprueba el estado final antes de utilizar los resultados. El modelo local recibe solo datos agregados; las cifras se calculan en Python. Los directorios generados no se incluyen en el repositorio.
+
+## Panel web (v0.6.0)
+
+`python -m streamlit run app.py` ejecuta y consulta las mismas capturas de `reports/runs/` que el comando `run`. Solo se inician nuevas consultas al enviar el formulario. Se mantienen separadas las fuentes y se verifica el estado final antes de mostrar estadísticas. Los archivos reales y los informes generados siguen excluidos de Git; no se distribuyen en el ZIP.

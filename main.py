@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -56,7 +56,7 @@ def main() -> int:
         print("Ejecuta: python main.py analyze --demo")
         print("Sistema multiagente implementado.")
         print("Ejecuta: python main.py run --demo --sin-ia")
-        print("Próximo hito: Panel web (v0.6.0)")
+        print("Panel web: python -m streamlit run app.py")
         return 0
 
     if args.command == "run":

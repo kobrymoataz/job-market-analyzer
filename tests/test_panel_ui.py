@@ -1,0 +1,63 @@
+"""Pruebas de interfaz con AppTest; no realizan consultas externas."""
+
+import importlib.util
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from test_panel_data import crear_demo
+
+HAS_STREAMLIT = importlib.util.find_spec("streamlit") is not None
+HAS_GRAPH = importlib.util.find_spec("langgraph") is not None
+
+
+@unittest.skipUnless(HAS_STREAMLIT, "Instala Streamlit para las pruebas de interfaz")
+class PanelUITests(unittest.TestCase):
+    def setUp(self):
+        from streamlit.testing.v1 import AppTest
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.app = AppTest.from_string(
+            "from pathlib import Path\nfrom panel import render\n"
+            f"render(output_dir=Path({str(self.root)!r}), raw_dir=Path({str(self.root / 'raw')!r}))",
+            default_timeout=30,
+        )
+
+    def test_inicio_no_ejecuta_automaticamente(self):
+        with patch("panel.ejecutar_flujo", side_effect=AssertionError("No ejecutar sin pulsar")):
+            self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Selecciona Demostración" in e.value for e in self.app.info))
+        self.assertFalse(list(self.root.iterdir()))
+
+    def test_historial_y_filtro_sin_ejecucion_nueva(self):
+        crear_demo(self.root)
+        with patch("panel.ejecutar_flujo", side_effect=AssertionError("No ejecutar al filtrar")):
+            self.app.run()
+            self.assertFalse(self.app.exception)
+            self.assertEqual(self.app.metric[0].value, "3")
+            self.app.text_input(key="filtro_competencia").set_value("inexistente").run()
+            self.assertFalse(self.app.exception)
+            self.assertTrue(any("No hay competencias" in e.value for e in self.app.info))
+        self.assertEqual(len(list(self.root.iterdir())), 1)
+
+    def test_error_de_inicio_no_muestra_resultado_anterior(self):
+        from graph import WorkflowError
+        crear_demo(self.root)
+        self.app.run()
+        with patch("panel.ejecutar_flujo", side_effect=WorkflowError("Fallo de prueba")):
+            self.app.button[0].click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Fallo de prueba" in e.value for e in self.app.error))
+        self.assertFalse(self.app.metric)
+
+    @unittest.skipUnless(HAS_GRAPH, "Instala LangGraph para probar el botón de ejecución")
+    def test_ejecutar_demo_con_grafo_real(self):
+        self.app.run()
+        self.app.button[0].click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Ejecución completada" in e.value for e in self.app.success))
+        self.assertEqual(self.app.metric[0].value, "3")
+        self.assertEqual(len(list(self.root.iterdir())), 1)
