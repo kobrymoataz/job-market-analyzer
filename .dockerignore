@@ -1,0 +1,21 @@
+# Datos, informes, secretos y archivos locales fuera del contexto de construcción.
+.git
+.git/**
+.env
+.env.*
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.coverage
+htmlcov
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+data/raw
+data/processed
+reports
+*.zip
+*.rar

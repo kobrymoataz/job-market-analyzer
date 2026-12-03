@@ -1,0 +1,22 @@
+# Ollama se ejecuta en el anfitrión; no se descarga otro modelo en Docker.
+services:
+  app:
+    build:
+      context: .
+    image: job-market-analyzer:0.7.0
+    init: true
+    ports:
+      - "127.0.0.1:${JMA_PORT:-8501}:8501"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

@@ -33,3 +33,7 @@ El comando `python main.py run` crea una captura aislada en `reports/runs/`, con
 ## Panel web (v0.6.0)
 
 `python -m streamlit run app.py` ejecuta y consulta las mismas capturas de `reports/runs/` que el comando `run`. Solo se inician nuevas consultas al enviar el formulario. Se mantienen separadas las fuentes y se verifica el estado final antes de mostrar estadísticas. Los archivos reales y los informes generados siguen excluidos de Git; no se distribuyen en el ZIP.
+
+## Persistencia con Docker (v0.7.0)
+
+Docker Compose monta `./data` en `/app/data` y `./reports` en `/app/reports`. Los datos locales y los informes existentes se mantienen al reiniciar o eliminar el contenedor. Se excluyen del contexto de construcción y de Git. La prueba `python -m scripts.comprobar_docker` crea directorios temporales dentro de `data/raw` y `reports` para comprobar los permisos y el flujo demo, y los elimina al finalizar. No modifica las capturas existentes.

@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión actual:** v0.6.0  
-**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). En v0.5.0 se validaron 49 pruebas y el flujo demo con LangGraph en el equipo del estudiante. El panel Streamlit de v0.6.0 está implementado; pendiente verificar la interfaz y el uso de Ollama real. No se ha confirmado la etiqueta v0.5.0.
+**Versión actual:** v0.7.0  
+**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). En v0.5.0 se superaron 49 pruebas y se verificó el flujo LangGraph. Las capturas de la interfaz de v0.6.0 muestran una ejecución real previa en modo Ollama y una nueva ejecución demo en modo reglas. Las etiquetas v0.5.0 y v0.6.0 están publicadas en GitHub. Se ha preparado el despliegue v0.7.0 con Docker; falta verificar la construcción de la imagen, el contenedor y la conexión al Ollama del anfitrión en el equipo del estudiante.
 
 ## 1. Descripción del proyecto
 
@@ -38,7 +38,7 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | Streamlit | Panel web local, gráficos, filtros, historial y exportación | v0.6.0 |
 | Docker | Despliegue reproducible | v0.7.0 |
 
-Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. El entorno del modelo y el framework del panel web se validarán en sus respectivas versiones. RAG, ChromaDB, Laya, FastAPI y PostgreSQL son posibles ampliaciones opcionales que no forman parte del alcance inicial.
+Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. RAG, ChromaDB, Laya, FastAPI y PostgreSQL son posibles ampliaciones opcionales que no forman parte del alcance inicial.
 
 ## 4. Arquitectura multiagente
 
@@ -87,9 +87,9 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.2.0 | Recopilación de datos | Integración de una fuente permitida y exportación de datos originales a CSV | Se recopila y guarda una muestra de ofertas reales con metadatos de la fuente | Completada (validación local real) |
 | v0.3.0 | Calidad de datos | Validación, normalización y eliminación de duplicados | Los registros de prueba inválidos y duplicados se gestionan correctamente | Completada (validación real en el equipo del estudiante) |
 | v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Completada (34 pruebas y validación real en el equipo del estudiante) |
-| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | 49 pruebas superadas y demo LangGraph validada; Ollama y etiqueta pendientes de confirmar |
-| v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Implementada; pendiente prueba de interfaz local |
-| v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Pendiente |
+| v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | 49 pruebas superadas; LangGraph y Ollama local validados; etiqueta publicada |
+| v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Interfaz local validada y etiqueta publicada; no consta el resultado de las 63 pruebas en Windows |
+| v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Preparada; pendiente validación del contenedor |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
 ## 6. Estructura actual del proyecto
@@ -116,12 +116,19 @@ job-market-analyzer/
 │   ├── test_graph.py
 │   ├── test_reporter.py
 │   ├── test_panel_data.py
-│   └── test_panel_ui.py
+│   ├── test_panel_ui.py
+│   └── test_docker.py
+├── scripts/
+│   ├── __init__.py
+│   └── comprobar_docker.py
 ├── .streamlit/
 │   └── config.toml
 ├── reports/                    # Resultados locales; excluidos de Git
 ├── .env.example
 ├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── docker-compose.yml
 ├── app.py
 ├── panel.py
 ├── panel_data.py
@@ -135,7 +142,7 @@ job-market-analyzer/
 
 ## 7. Instalación y ejecución
 
-Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. Se requiere instalar LangGraph, la integración LangChain con Ollama y Streamlit. Docker todavía no es necesario. El modelo local es opcional para el modo de reglas; para validar el modo de IA debe instalarse Ollama y descargarse un modelo compatible. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
+Se recomienda Python 3.11 o 3.12. La recopilación real de v0.2.0 se comprobó con Python 3.12. Se requiere instalar LangGraph, la integración LangChain con Ollama y Streamlit. Desde v0.7.0 se puede ejecutar de forma nativa o con Docker Compose, sin instalar Python en el anfitrión para la segunda opción. El modelo local es opcional para el modo de reglas; para validar el modo de IA debe instalarse Ollama y descargarse un modelo compatible. Para mantener la historia de Git, copia los archivos de la nueva versión sobre la carpeta existente del proyecto, conservando `.git` y `.venv`. Si ya tienes un entorno virtual, reutilízalo.
 
 ### Windows (PowerShell)
 
@@ -350,7 +357,7 @@ ollama pull llama3.2:1b
 python main.py run --demo --modelo llama3.2:1b
 ```
 
-La integración utiliza `ChatOllama` y mensajes de LangChain en `http://127.0.0.1:11434`. El modelo elige una competencia existente entre las diez primeras y un enfoque (`especializacion`, `diversificacion` o `ampliar_muestra`). El resultado JSON se valida contra una lista permitida y se genera el texto factual mediante Python. Solo se envían estadísticas agregadas al servidor local. Los conteos y porcentajes no proceden del modelo. Si falla el servidor, hay un timeout, no hay competencias o la respuesta es inválida, se registra el aviso y se genera un informe de reglas. El modo `ollama` solo se declara si se ha aceptado una respuesta válida. El modo `reglas` no demuestra que la IA haya funcionado.
+La integración utiliza `ChatOllama` y mensajes de LangChain en `http://127.0.0.1:11434` de forma nativa. Desde v0.7.0, Docker Compose configura `OLLAMA_BASE_URL=http://host.docker.internal:11434` para conectar con el Ollama del anfitrión. Solo se admiten las direcciones locales documentadas. El modelo elige una competencia existente entre las diez primeras y un enfoque (`especializacion`, `diversificacion` o `ampliar_muestra`). El resultado JSON se valida contra una lista permitida y se genera el texto factual mediante Python. Solo se envían estadísticas agregadas al servidor local. Los conteos y porcentajes no proceden del modelo. Si falla el servidor, hay un timeout, no hay competencias o la respuesta es inválida, se registra el aviso y se genera un informe de reglas. El modo `ollama` solo se declara si se ha aceptado una respuesta válida. El modo `reglas` no demuestra que la IA haya funcionado.
 
 #### Ejecución con datos reales
 
@@ -452,21 +459,141 @@ Comprobación manual: iniciar el panel, ejecutar DEMO sin IA, probar un filtro, 
 
 Referencias: https://docs.streamlit.io/ y https://docs.streamlit.io/develop/concepts/app-testing.
 
+### 7.8. Docker y pruebas (v0.7.0)
+
+El despliegue utiliza una imagen Linux basada en Python 3.12 y un único servicio `app` de Docker Compose. Dentro del contenedor se ejecutan Streamlit, LangGraph y los agentes. Ollama sigue funcionando en Windows, fuera del contenedor, para reutilizar el modelo existente y evitar duplicar su descarga. No se requiere Ollama para el modo reglas.
+
+```text
+Navegador (localhost:8501)
+            |
+            v
+Docker Compose: app (Python 3.12 / Streamlit)
+            |
+            +--> LangGraph y agentes --> HTTPS Himalayas (solo consultas reales)
+            |
+            +--> Ollama anfitrión: host.docker.internal:11434 (opcional)
+            |
+            +--> Montajes locales: data/ y reports/
+```
+
+| Archivo | Función |
+| --- | --- |
+| `Dockerfile` | Instala dependencias, copia código y pruebas, usa un usuario sin privilegios e inicia Streamlit. Incluye una comprobación HTTP de salud. |
+| `docker-compose.yml` | Construye y ejecuta el servicio, publica el puerto local y monta los datos e informes del anfitrión. |
+| `.dockerignore` | Excluye capturas, informes, secretos, entornos locales y metadatos de Git del contexto de construcción. |
+| `scripts/comprobar_docker.py` | Comprueba HTTP, escritura, ejecución demo de LangGraph y lectura del informe; opcionalmente exige una decisión válida de Ollama. |
+| `tests/test_docker.py` | Ocho pruebas de configuración, verificación de resultados, salud HTTP simulada y limpieza de temporales. |
+
+Se conservan los cuatro requisitos directos de v0.6.0 con sus versiones fijadas. La imagen base y las dependencias transitivas pueden actualizarse al reconstruir: no se afirma una reproducibilidad bit a bit. La construcción inicial necesita Internet para obtener la imagen y las dependencias. El modo demo sin IA no consulta Himalayas ni Ollama después de construir la imagen. Se desactiva el envío de estadísticas de uso de Streamlit y el trazado de LangChain en Compose. El panel se publica solo en `127.0.0.1` del anfitrión, no en todas las interfaces; no tiene autenticación y no debe exponerse a Internet. El puerto interno es 8501. Los directorios de datos e informes se conservan al reiniciar o eliminar el contenedor, porque se montan desde el proyecto local.
+
+#### Inicio en Windows con Docker Desktop
+
+Abre Docker Desktop, selecciona el motor de contenedores Linux y espera a que esté disponible. Si tienes Streamlit iniciado directamente en PowerShell, detenlo con Ctrl+C para liberar el puerto 8501. Abre otra terminal en el repositorio original.
+
+```powershell
+cd "$HOME\Downloads\job-market-analyzer-v0.1.0-es\job-market-analyzer"
+docker version
+docker compose version
+docker info --format '{{.OSType}}'
+New-Item -ItemType Directory -Force -Path data, reports | Out-Null
+docker compose config
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Debe aparecer el servicio `app` en ejecución y saludable (`healthy`). Abre http://localhost:8501, selecciona Demostración sin IA y pulsa Ejecutar sistema multiagente. Comprueba los resultados de 3 ofertas, 3 empresas, 7 competencias y cobertura del 100 %. Si tienes informes de versiones previas, el historial permite consultarlos. La fecha y las rutas absolutas registradas por ejecuciones antiguas se mantienen; el panel lee los archivos a partir de sus rutas locales relativas al historial.
+
+```powershell
+docker compose logs --tail 80 app
+docker compose exec -T app python main.py --version
+docker compose exec -T app python -m pip check
+docker compose exec -T app python -m unittest discover -s tests -v
+docker compose exec -T app python -m scripts.comprobar_docker
+```
+
+La comprobación de extremo a extremo debe indicar `Comprobación del despliegue: OK`. Usa carpetas temporales dentro de `data/raw` y `reports`; las elimina al terminar y no modifica las capturas reales ni crea nuevas entradas permanentes en el historial. Las pruebas unitarias utilizan fixtures y dobles de prueba cuando corresponde. El indicador `healthy` solo confirma disponibilidad HTTP, no sustituye las pruebas del flujo.
+
+#### Conexión con Ollama desde el contenedor
+
+En Windows, comprueba que Ollama está iniciado y que el modelo ya instalado aparece en la lista:
+
+```powershell
+ollama list
+docker compose exec -T app python -m scripts.comprobar_docker --con-ia
+```
+
+Si la respuesta del modelo es válida, el comprobador muestra `Modo: ollama`. Si el modelo no está disponible o devuelve una decisión no válida, el comprobador sale con código distinto de cero, aunque el sistema normal pueda generar un informe en modo reglas. Para un modelo de menor tamaño, descarga `ollama pull llama3.2:1b` si todavía no lo tienes y añade `--modelo llama3.2:1b` al comprobador.
+
+Si falla la conexión, comprueba primero si el contenedor puede consultar los modelos:
+
+```powershell
+docker compose exec -T app python -c "import requests; s=requests.Session(); s.trust_env=False; r=s.get('http://host.docker.internal:11434/api/tags',timeout=5); r.raise_for_status(); print([m['name'] for m in r.json()['models']])"
+```
+
+Ollama escucha por defecto en la interfaz de loopback. Según la configuración de Docker Desktop y Windows puede ser necesario ajustar la dirección de escucha y reiniciar Ollama. Si hace falta habilitar la escucha en una interfaz accesible desde Docker, configura `OLLAMA_HOST` siguiendo la documentación oficial. Una dirección `0.0.0.0:11434` permite conexiones en todas las interfaces: úsala solo con reglas de firewall que impidan conexiones de redes no autorizadas, nunca desactives el firewall ni publiques el puerto 11434 en Internet. Si no puedes restringir el acceso, conserva Ollama en loopback, ejecuta el panel nativo con IA y valida Docker en modo reglas mientras se resuelve la conexión. No son necesarias credenciales ni un modelo de pago.
+
+#### Persistencia, puerto y parada
+
+Para comprobar persistencia, crea una ejecución desde el panel, anota el identificador de su historial, reinicia y vuelve a abrir el panel:
+
+```powershell
+docker compose restart app
+docker compose ps
+```
+
+La ejecución guardada debe seguir disponible. Para detener y eliminar el contenedor sin borrar las carpetas montadas:
+
+```powershell
+docker compose down
+```
+
+Si el puerto 8501 está ocupado, detén la otra instancia o utiliza otro puerto local:
+
+```powershell
+$env:JMA_PORT = "8502"
+docker compose up -d --wait
+```
+
+En ese caso abre http://localhost:8502. Para volver al puerto por defecto, detén el servicio y elimina la variable de la sesión con `Remove-Item Env:JMA_PORT`. La misma configuración admite Linux con Docker Engine y Compose; hay que crear previamente `data` y `reports` con permisos de lectura y escritura para el usuario del contenedor (UID y GID 1000). No uses permisos universales `777`. Ajusta la propiedad o los permisos de manera limitada si el anfitrión utiliza otro UID. La conectividad a Ollama en otros sistemas debe verificarse por separado.
+
+#### Resultados de pruebas y limitaciones
+
+Hay 71 pruebas unitarias y de integración: 63 de las versiones anteriores y 8 nuevas. En el entorno de preparación de v0.7.0 se ejecutó `python -m unittest discover -s tests -v` con 62 pruebas superadas y 9 omitidas por falta de LangGraph, LangChain-Ollama y Streamlit. El comprobador de extremo a extremo está incluido, pero no se dispone de Docker Engine ni se pudieron instalar esas dependencias en dicho entorno. No se ha construido ni ejecutado la imagen, ni se ha probado la comunicación real entre el contenedor y Ollama. Las comprobaciones de Docker descritas se deben ejecutar en el equipo del estudiante antes de etiquetar v0.7.0. La validación esperada es `Ran 71 tests`, `OK` sin omisiones, prueba de despliegue en modo reglas y prueba Ollama, si está disponible, con su modo real documentado. La prueba HTTP y el historial de demo se complementan con la comprobación manual del panel y la persistencia.
+
+Referencias oficiales: https://docs.docker.com/desktop/features/networking/networking-how-tos/, https://docs.docker.com/compose/how-tos/networking/, https://docs.streamlit.io/deploy/tutorials/docker y https://docs.ollama.com/faq.
+
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Antes de copiar v0.6.0 comprueba que la versión v0.5.0 se haya registrado correctamente. Tras copiar v0.6.0 al repositorio existente, instalar las dependencias y validar la interfaz y las pruebas:
+Las etiquetas v0.5.0 y v0.6.0 ya están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
 
-```bash
+Desde PowerShell, después de descomprimir el ZIP v0.7.0 en Descargas y detener el servidor anterior:
+
+```powershell
+$source = "$HOME\Downloads\job-market-analyzer-v0.7.0-es\job-market-analyzer"
+$target = "$HOME\Downloads\job-market-analyzer-v0.1.0-es\job-market-analyzer"
+if (-not (Test-Path "$target\.git")) { throw "Repositorio original no encontrado." }
+if (-not (Test-Path "$source\Dockerfile")) { throw "No se encuentra la versión nueva." }
+if (git -C $target status --porcelain) { throw "Hay cambios locales sin guardar." }
+robocopy $source $target /E /XD .git .venv venv __pycache__ raw processed reports /XF .env /R:2 /W:1
+if ($LASTEXITCODE -ge 8) { throw "Error de copia." }
+cd $target
+python main.py --version
+```
+
+Tras construir y validar el contenedor, revisar las pruebas y comprobar la persistencia:
+
+```powershell
 git status
-git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv data/processed/calidad.json reports/analisis.json reports/competencias.csv .env
+git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv reports/analisis.json .env
 git add .
 git diff --cached --stat
-git commit -m "feat: incorporar el panel web de análisis con Streamlit"
-git tag -a v0.6.0 -m "Panel web"
+git status
+git commit -m "feat: incorporar Docker Compose y pruebas de despliegue"
+git tag -a v0.7.0 -m "Docker y pruebas"
 git push origin main
-git push origin v0.6.0
+git push origin v0.7.0
 ```
 
 Revisa los archivos preparados antes del commit. No incluyas las capturas reales ni las salidas procesadas. No sobrescribas etiquetas ya publicadas. Se recomienda mantener el repositorio privado para el proyecto académico.
@@ -486,4 +613,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-La versión v0.7.0 incorporará Docker, configuración reproducible del servicio web, persistencia local de datos e informes y pruebas de extremo a extremo. Se deberá verificar la comunicación con Ollama desde el contenedor. Antes de avanzar, valida v0.6.0 en el equipo del estudiante y registra las limitaciones de las pruebas.
+La versión v1.0.0 consolidará la aplicación, la documentación y las pruebas finales, e incorporará la memoria del proyecto y la preparación de la defensa. Antes de avanzar, valida el despliegue v0.7.0 y registra los resultados reales de Docker y Ollama.

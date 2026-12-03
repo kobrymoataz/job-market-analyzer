@@ -1,5 +1,6 @@
 """Pruebas del agente de informes, sin un servidor Ollama real."""
 
+import os
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -64,7 +65,7 @@ class ReporterTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("langchain_ollama"), "Instala langchain-ollama")
     def test_langchain_adapter(self):
-        with patch("langchain_ollama.ChatOllama") as chat:
+        with patch.dict(os.environ, {"OLLAMA_BASE_URL": "http://127.0.0.1:11434"}), patch("langchain_ollama.ChatOllama") as chat:
             chat.return_value.invoke.return_value = SimpleNamespace(content='{"competencia":"Python","enfoque":"ampliar_muestra"}')
             resultado = decidir_con_ollama({"ranking": []}, "llama3.2:3b")
             self.assertEqual(resultado["competencia"], "Python")

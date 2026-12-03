@@ -1,6 +1,7 @@
 """Agente de informes: decisión local con LLM y cifras verificables."""
 
 import json
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -8,6 +9,16 @@ from agents.quality import _write_atomic
 
 MODELS = ("llama3.2:3b", "llama3.2:1b")
 DEFAULT_MODEL = MODELS[0]
+OLLAMA_LOCAL = "http://127.0.0.1:11434"
+OLLAMA_DOCKER = "http://host.docker.internal:11434"
+
+
+def ollama_base_url() -> str:
+    """Permite únicamente Ollama local o el anfitrión de Docker Desktop."""
+    url = os.environ.get("OLLAMA_BASE_URL", OLLAMA_LOCAL).strip().rstrip("/")
+    if url not in (OLLAMA_LOCAL, "http://localhost:11434", OLLAMA_DOCKER):
+        raise ValueError("OLLAMA_BASE_URL no corresponde a un servidor local admitido.")
+    return url
 
 # El modelo decide el enfoque; Python conserva el control sobre cifras y texto factual.
 ENFOQUES = {
@@ -24,7 +35,7 @@ def decidir_con_ollama(contexto: dict, modelo: str) -> dict:
 
     if modelo not in MODELS:
         raise ValueError("Modelo local no admitido.")
-    llm = ChatOllama(model=modelo, base_url="http://127.0.0.1:11434",
+    llm = ChatOllama(model=modelo, base_url=ollama_base_url(),
                      temperature=0, format="json", num_predict=160, num_ctx=2048,
                      client_kwargs={"timeout": 90.0, "trust_env": False})
     respuesta = llm.invoke([
