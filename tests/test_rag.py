@@ -69,6 +69,29 @@ class CapturaTests(unittest.TestCase):
         self.assertEqual(r["fragmentos_indexados"], 3)
         self.assertFalse((self.carpeta / "rag.json").exists())
 
+    def test_reintento_extractivo_del_error_observado(self):
+        malo = {"respuesta": "Un ingeniero de datos es responsable de la extracción, transformación y carga de datos, utilizando tecnologías como Python y PostgreSQL.",
+                "referencias": [{"id": "F1", "cita": "ETL"}]}
+        respuestas = [{"message": {"content": json.dumps(malo)}},
+                      {"message": {"content": '{"seleccion": ["E1"]}'}}]
+        with patch("agents.rag.recuperar", return_value=[fuente()]), patch("agents.rag._post", side_effect=respuestas) as post:
+            r = rag.consultar(self.raiz, self.carpeta.name, "Describe the technical profile of the data engineer in the sample.")
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual((r["modo"], r["estrategia_respuesta"]), ("rag", "extractiva"))
+        self.assertEqual(r["respuesta"], "ETL, Python y PostgreSQL. [F1]")
+        self.assertEqual(r["referencias"], [{"id": "F1", "cita": "ETL, Python y PostgreSQL."}])
+        self.assertIn("Síntesis rechazada", r["aviso"])
+        self.assertEqual(rag.validar_respuesta({"respuesta": r["respuesta"], "referencias": r["referencias"]}, r["fuentes"]), (r["respuesta"], r["referencias"]))
+
+    def test_reintento_extractivo_fallido_conserva_respaldo(self):
+        with patch("agents.rag.recuperar", return_value=[fuente()]), \
+             patch("agents.rag.generar", side_effect=rag.RagRespuestaError("Cita inválida")), \
+             patch("agents.rag.generar_extractivo", side_effect=rag.RagError("Selección inválida")) as segundo:
+            r = rag.consultar(self.raiz, self.carpeta.name, "Data engineering")
+        segundo.assert_called_once()
+        self.assertEqual((r["modo"], r["respuesta"], r["referencias"], r["estrategia_respuesta"]), ("respaldo", "", [], None))
+        self.assertIn("Selección inválida", r["aviso"])
+
     def test_solo_recuperacion_no_llama_generador(self):
         with patch("agents.rag.recuperar", return_value=[fuente()]), patch("agents.rag.generar") as generar:
             r = rag.consultar(self.raiz, self.carpeta.name, "Data engineering", solo_busqueda=True)
@@ -137,6 +160,32 @@ class RespuestaTests(unittest.TestCase):
             with self.subTest(texto=texto, referencias=referencias), patch("agents.rag._post", return_value={"message": {"content": json.dumps(d)}}):
                 with self.assertRaises(rag.RagError):
                     rag.generar(None, "llama3.2:3b", "Tecnologias", [fuente(), fuente("F2", "JavaScript y React.")])
+
+    def test_extractivo_rechaza_ids_falsos_duplicados_y_formato(self):
+        for seleccion in (["E99"], ["E1", "E1"], ["F1"], [1], "E1", ["E1", "E2", "E3", "E4"]):
+            with self.subTest(seleccion=seleccion), patch("agents.rag._post", return_value={"message": {"content": json.dumps({"seleccion": seleccion})}}):
+                with self.assertRaises(rag.RagError):
+                    rag.generar_extractivo(None, "llama3.2:3b", "Tecnologias", [fuente()])
+
+    def test_extractivo_abstencion_no_inventa_respuesta(self):
+        with patch("agents.rag._post", return_value={"message": {"content": '{"seleccion": []}'}}):
+            self.assertEqual(rag.generar_extractivo(None, "llama3.2:3b", "Tecnologias", [fuente()]), ("", []))
+
+    def test_candidatos_extractivos_conservan_texto_y_limites(self):
+        f = fuente(texto="Tecnologías Python y SQL. " * 40)
+        candidatos = rag._candidatos_extractivos([f])
+        self.assertGreater(len(candidatos), 1)
+        for c in candidatos.values():
+            self.assertTrue(8 <= len(c["cita"]) <= 220)
+            self.assertIn(c["cita"], f["texto"])
+            self.assertEqual(c["id"], f["referencia"])
+        self.assertFalse(rag._candidatos_extractivos([fuente(texto="ETL")]))
+        self.assertFalse(rag._candidatos_extractivos([fuente(texto="https://example.invalid/no")]))
+
+    def test_extractivo_rechaza_dos_segmentos_de_misma_fuente(self):
+        with patch("agents.rag._post", return_value={"message": {"content": '{"seleccion": ["E1", "E2"]}'}}):
+            with self.assertRaises(rag.RagError):
+                rag.generar_extractivo(None, "llama3.2:3b", "Tecnologias", [fuente(texto="Python y SQL. " * 40)])
 
     def test_ollama_local_y_sin_redireccion(self):
         session = MagicMock()

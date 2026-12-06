@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.9.1"
+VERSION = "0.10.0"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -53,6 +53,12 @@ def main() -> int:
     rag.add_argument("--k", type=int, choices=range(1, 4), default=3)
     rag.add_argument("--solo-busqueda", action="store_true", help="Recuperar candidatos sin generar respuesta")
     rag.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "runs")
+    supervisor = subparsers.add_parser("supervisor", help="Consultar una captura mediante herramientas supervisadas")
+    supervisor.add_argument("ejecucion", help="Identificador demo_ o real_ del historial")
+    supervisor.add_argument("--pregunta", required=True)
+    supervisor.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
+    supervisor.add_argument("--sin-ia", action="store_true", help="Usar únicamente la gramática local; sin embeddings ni LLM")
+    supervisor.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "runs")
     args = parser.parse_args()
 
     if args.command is None:
@@ -66,6 +72,18 @@ def main() -> int:
         print("Ejecuta: python main.py run --demo --sin-ia")
         print("Panel web: python -m streamlit run app.py")
         return 0
+
+    if args.command == "supervisor":
+        import json
+        from agents.supervisor import SupervisorError, consultar_supervisor
+        try:
+            resultado = consultar_supervisor(args.output_dir, args.ejecucion, args.pregunta,
+                                             modelo=args.modelo, sin_ia=args.sin_ia)
+        except SupervisorError as exc:
+            print(f"Error del supervisor: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(resultado, ensure_ascii=False, indent=2))
+        return 0 if resultado["estado"] == "completado" else 1
 
     if args.command == "rag":
         from agents.rag import RagError, consultar

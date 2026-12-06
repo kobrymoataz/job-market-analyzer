@@ -108,3 +108,27 @@ class PanelUITests(unittest.TestCase):
             self.assertFalse(self.app.exception)
             self.assertFalse(any("Pregunta procesada:" in c.value for c in self.app.caption))
             consultar.assert_called_once()
+
+    def test_supervisor_solo_al_enviar_y_aisla_capturas(self):
+        from agents.rag import cargar_captura
+        carpeta = crear_demo(self.root, "demo_sup_1")
+        otra = crear_demo(self.root, "demo_sup_2")
+        _, meta = cargar_captura(self.root, carpeta.name)
+        meta["ofertas_consultables"] = meta.pop("ofertas_indexadas")
+        r = dict(meta, pregunta="How many offers?", modo="reglas", estado="completado", aviso=None,
+                 resultados=[], traza=[], limitacion="Muestra demo")
+        with patch("panel.consultar_supervisor", return_value=r) as consultar:
+            self.app.run()
+            self.app.selectbox(key="ejecucion_elegida").set_value(carpeta.name).run()
+            self.assertFalse(self.app.exception)
+            consultar.assert_not_called()
+            self.app.checkbox(key="sin_ia_supervisor").check()
+            self.app.text_input(key="pregunta_supervisor").set_value("How many offers?")
+            next(b for b in self.app.button if b.label == "Consultar supervisor").click().run()
+            self.assertFalse(self.app.exception)
+            consultar.assert_called_once_with(self.root, carpeta.name, "How many offers?", modelo="llama3.2:3b", sin_ia=True)
+            self.assertTrue(any("Pregunta del supervisor: How many offers?" in c.value for c in self.app.caption))
+            self.app.selectbox(key="ejecucion_elegida").set_value(otra.name).run()
+            self.assertFalse(self.app.exception)
+            self.assertFalse(any("Pregunta del supervisor:" in c.value for c in self.app.caption))
+            consultar.assert_called_once()

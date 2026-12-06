@@ -9,6 +9,7 @@ from graph import ROOT, WorkflowError, ejecutar_flujo
 from panel_data import PanelError, cargar_resultados, csv_competencias, filtrar_competencias, historial
 from main import VERSION
 from agents.rag import RagError, cargar_captura, consultar, enlace_valido
+from agents.supervisor import SupervisorError, consultar_supervisor
 
 
 def render(output_dir: Path | None = None, raw_dir: Path | None = None):
@@ -133,7 +134,7 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         col.metric(label, value)
     st.caption("Consulta: " + ", ".join(analisis.get("consultas") or ["No registrada"]))
     st.caption("Captura UTC: " + ", ".join(analisis.get("fechas_recopilacion_utc") or ["No registrada"]))
-    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional", "Consulta RAG"])
+    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional", "Consulta RAG", "Supervisor y herramientas"])
     with tabs[0]:
         st.subheader("Competencias más mencionadas")
         st.caption("Porcentaje de ofertas de la muestra completa que mencionan cada competencia. Las competencias pueden coexistir.")
@@ -251,13 +252,14 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
             st.caption(f"Modo: {r['modo']} · {r['ofertas_indexadas']} ofertas · {r['fragmentos_indexados']} fragmentos")
             st.caption(f"Caducadas omitidas: {r['caducadas_omitidas']} · Ofertas con recorte: {r['ofertas_recortadas']}")
             if r["modo"] == "rag":
+                st.caption(f"Estrategia: {r.get('estrategia_respuesta') or 'no indicada'}")
                 st.text(r["respuesta"])
                 st.caption("Referencias y citas literales verificadas; la interpretación del modelo puede contener errores.")
                 for cita in r["referencias"]:
                     st.text(f"[{cita['id']}] {cita['cita']}")
             elif r["modo"] == "sin_evidencia":
                 st.info("El modelo no encontró evidencia suficiente para responder.")
-            elif r["aviso"]:
+            if r.get("aviso"):
                 st.warning(r["aviso"])
             st.caption("Candidatos recuperados: proximidad vectorial, no probabilidad de relevancia.")
             for f in r["fuentes"]:
@@ -268,6 +270,83 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
                         st.link_button("Ver oferta original", f["url"])
             if not estado["demo"]:
                 st.markdown("Fuente: [Himalayas](https://himalayas.app/). Uso local; no distribuir descripciones.")
+
+    with tabs[7]:
+        st.subheader("Agente supervisor y herramientas")
+        st.caption("Selección nativa de herramientas con Ollama o gramática local. Solo lectura sobre la captura seleccionada; no inicia búsquedas ni clasificaciones nuevas.")
+        st.caption("Ejemplos: How many offers are in the sample? · Which offers mention Python and SQL? · What are the top 3 skills?")
+        with st.form("consulta_supervisor"):
+            pregunta_sup = st.text_input("Pregunta para el supervisor", max_chars=400, key="pregunta_supervisor")
+            modelo_sup = st.selectbox("Modelo del supervisor", MODELS, key="modelo_supervisor")
+            sin_ia_sup = st.checkbox("Sin IA: solo consultas de la gramática local", key="sin_ia_supervisor")
+            enviar_sup = st.form_submit_button("Consultar supervisor")
+        if enviar_sup:
+            st.session_state.pop("resultado_supervisor", None)
+            try:
+                with st.spinner("Seleccionando y ejecutando herramientas locales..."):
+                    r_sup = consultar_supervisor(output_dir, nombre, pregunta_sup,
+                                                 modelo=modelo_sup, sin_ia=sin_ia_sup)
+                st.session_state["resultado_supervisor"] = r_sup
+            except SupervisorError as exc:
+                st.error(str(exc))
+        r_sup = st.session_state.get("resultado_supervisor")
+        if r_sup and (r_sup["ejecucion"] != nombre or r_sup["sha256_entrada"] != analisis.get("sha256_entrada")):
+            st.session_state.pop("resultado_supervisor", None)
+            r_sup = None
+        if r_sup:
+            try:
+                _, actual = cargar_captura(output_dir, nombre)
+                if (r_sup["sha256_entrada"] != actual["sha256_entrada"]
+                        or r_sup["ofertas_consultables"] != actual["ofertas_indexadas"]):
+                    raise RagError("La captura o su vigencia ha cambiado.")
+                for item in r_sup["resultados"]:
+                    if item["herramienta"] == "clasificacion" and item["estado"] == "ok":
+                        vigente = datos.get("clasificacion") or {}
+                        if any(vigente.get(k) != item["datos"][k] for k in
+                               ("estado", "modelo", "total_ofertas", "clasificadas", "sin_clasificar", "categorias")):
+                            raise RagError("La clasificación guardada ha cambiado.")
+            except RagError:
+                st.session_state.pop("resultado_supervisor", None)
+                st.warning("Resultado del supervisor descartado. Consulta de nuevo la captura.")
+                r_sup = None
+        if r_sup:
+            st.caption(f"Pregunta del supervisor: {r_sup['pregunta']}")
+            st.caption(f"Modo: {r_sup['modo']} · Estado: {r_sup['estado']} · {r_sup['ofertas_consultables']} ofertas consultables")
+            if r_sup["aviso"]:
+                st.warning(r_sup["aviso"])
+            st.caption(r_sup["limitacion"])
+            for item in r_sup["resultados"]:
+                st.markdown(f"**Herramienta: {item['herramienta']}**")
+                st.caption(f"Estado de herramienta: {item['estado']}")
+                if item.get("aviso"):
+                    st.warning(item["aviso"])
+                if item["herramienta"] == "buscar_competencias" and item["estado"] == "ok":
+                    d = item["datos"]
+                    st.text(f"Coincidencias: {d['total_coincidencias']}")
+                    st.caption(d["limitacion"])
+                    for oferta in d["ofertas"]:
+                        st.text(f"Fila {oferta['fila']}: {oferta['titulo']}")
+                        st.text(" · ".join(f"{m['competencia']}: {m['cita']}" for m in oferta["menciones"]))
+                        if not estado["demo"] and oferta["url"]:
+                            st.link_button(f"Ver oferta original (fila {oferta['fila']})", oferta["url"])
+                elif item["herramienta"] == "consulta_semantica" and item.get("datos"):
+                    d = item["datos"]
+                    if d.get("estrategia_respuesta"):
+                        st.caption(f"Estrategia RAG: {d['estrategia_respuesta']}")
+                    if d.get("aviso") and not item.get("aviso"):
+                        st.warning(d["aviso"])
+                    if d["respuesta"]:
+                        st.text(d["respuesta"])
+                    for cita in d["referencias"]:
+                        st.text(f"[{cita['id']}] {cita['cita']}")
+                    for f in d["fuentes"]:
+                        with st.expander(f"[{f['referencia']}] {f['titulo']}"):
+                            st.text(f["texto"])
+                    st.caption("Las citas literales se verifican; la interpretación y la recuperación pueden ser incompletas.")
+                elif item.get("datos") is not None:
+                    st.json(item["datos"])
+            with st.expander("Traza de decisiones del supervisor", expanded=True):
+                st.json(r_sup["traza"])
 
 
 def mostrar_eventos(st, estado: dict):

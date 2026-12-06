@@ -3,7 +3,7 @@ services:
   app:
     build:
       context: .
-    image: job-market-analyzer:0.9.1
+    image: job-market-analyzer:0.10.0
     init: true
     ports:
       - "127.0.0.1:${JMA_PORT:-8501}:8501"

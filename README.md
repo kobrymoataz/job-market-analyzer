@@ -4,8 +4,9 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión del código:** v0.9.1 (corrección pendiente de validación)
-**Estado:** v0.8.1 publicada y validada funcionalmente en macOS Intel y Docker (103/103 pruebas en ambos entornos; consulta real filtrada completada). Véase [validación de v0.8.1](docs/validacion-v0.8.1.md). Esta versión añade RAG local con ChromaDB y Ollama. En v0.9.0 se instalaron las dependencias y se construyó Docker; 121/123 pruebas superadas tanto en macOS como en Docker. Dos pruebas de interfaz fallaron y el modelo de embeddings no se descargó por un error TLS. La revisión v0.9.1 corrige la selección de los controles en las pruebas y mejora el diagnóstico HTTP 404. Véase [corrección v0.9.1](docs/correccion-v0.9.1.md). La primera corrección superó 124/124 pruebas en macOS y Docker. Se importó Nomic desde su GGUF oficial con SHA-256 verificado y se validó la recuperación real en macOS. Una segunda corrección aborda la ausencia de marcas de cita en respuestas extractivas y mantiene el validador original. Pendiente: verificar las 127 pruebas, la generación RAG con el modelo real en ambos entornos y evaluar la calidad de recuperación y clasificación. Véase [cambios de v0.9.0](docs/cambios-v0.9.0.md).
+**Versión del código:** v0.10.0 (candidata a validación funcional)
+
+**Estado:** v0.9.1 publicada, con 127/127 pruebas correctas en macOS Intel y Docker y comprobaciones RAG demo correctas en ambos entornos. Una consulta real recuperó evidencia de Python y SQL pero el LLM se abstuvo. Véase [validación de v0.9.1](docs/validacion-v0.9.1.md). La primera candidata v0.10.0 superó 161/161 pruebas en macOS y Docker, pero falló dos casos de integración con el LLM. La corrección incorpora un reintento nativo guiado de AND/OR y una segunda estrategia RAG extractiva con citas verificadas. La validación funcional de esta corrección (170 pruebas) está pendiente. Véase [cambios de v0.10.0](docs/cambios-v0.10.0.md).
 
 ## 1. Descripción del proyecto
 
@@ -18,7 +19,7 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 - Recopilar ofertas de empleo de una fuente de datos cuyo uso esté permitido.
 - Validar y limpiar los datos recopilados, incluida la detección de duplicados.
 - Extraer competencias técnicas y calcular estadísticas reproducibles.
-- Coordinar cinco agentes especializados, incluida la clasificación profesional opcional.
+- Coordinar cinco agentes especializados, incluida la clasificación profesional opcional, y añadir un supervisor de consultas bajo demanda con herramientas verificables.
 - Mostrar estadísticas y resúmenes asistidos por IA en un panel web.
 - Proporcionar un despliegue reproducible mediante Docker y documentar el proyecto.
 
@@ -39,8 +40,9 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | Docker | Despliegue reproducible | v0.7.0 |
 | Ollama / Laya | Clasificación semántica y comparación experimental | v0.8.0 |
 | ChromaDB / Ollama embeddings | Recuperación vectorial local y respuestas con referencias | v0.9.0 |
+| Ollama tool calling / LangGraph | Supervisor de herramientas de solo lectura y rutas dinámicas acotadas | v0.10.0 |
 
-Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. Laya se conserva como experimento documentado; no es una dependencia del sistema principal. RAG y ChromaDB se incorporan en esta versión candidata. FastAPI y PostgreSQL no son necesarios para esta versión.
+Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. Laya se conserva como experimento documentado; no es una dependencia del sistema principal. RAG y ChromaDB se incorporaron en v0.9.0/v0.9.1; el supervisor reutiliza las dependencias y modelos existentes. FastAPI y PostgreSQL no son necesarios para esta versión.
 
 ## 4. Arquitectura multiagente
 
@@ -82,7 +84,30 @@ Responsabilidades y decisiones:
 | Clasificador (opcional) | Título y descripción limpia y acotada | Predice una de cinco categorías profesionales; registra fallos sin inventar una categoría |
 | Reporter | Estadísticas agregadas y calidad | Elige el enfoque y una competencia mediante LLM local, valida la decisión y genera el informe; usa reglas si la IA no responde |
 
-Se combinan agentes basados en reglas con dos etapas asistidas por IA local. Los nodos cooperan mediante un estado compartido; no son una sociedad de agentes autónomos distribuidos. El clasificador recibe únicamente el título y la descripción limpia (hasta 200 y 3000 caracteres respectivamente) y devuelve una categoría validada. El reporter recibe solo estadísticas agregadas. Los modelos no ejecutan código, no consultan la web y no calculan las cifras. Las ramas condicionales y los límites de intentos impiden bucles indefinidos. Streamlit y la CLI llaman al mismo grafo.
+Se combinan agentes basados en reglas con dos etapas asistidas por IA local. Los nodos cooperan mediante un estado compartido; no son una sociedad de agentes autónomos distribuidos. El clasificador recibe únicamente el título y la descripción limpia (hasta 200 y 3000 caracteres respectivamente) y devuelve una categoría validada. El reporter recibe solo estadísticas agregadas. Los modelos no ejecutan código, no consultan la web y no calculan las cifras. Las ramas condicionales y los límites de intentos impiden bucles indefinidos. Streamlit y la CLI llaman al mismo grafo de recopilación.
+
+### 4.1. Supervisor de consultas (v0.10.0)
+
+`agents/supervisor.py` añade un segundo `StateGraph` bajo demanda, independiente del flujo de recopilación. Valida la captura local y su SHA-256, comprueba el ámbito, omite caducadas conocidas y recalcula los agregados de la muestra consultable. Ollama recibe la pregunta y las declaraciones de herramientas en `/api/chat` (`tools`); el programa acepta exclusivamente `message.tool_calls`, valida nombres y argumentos y ejecuta hasta tres herramientas distintas de una lista cerrada. Cada herramienta constituye un nodo con transición condicional hacia la siguiente herramienta o la finalización. El plan puede contener una o varias llamadas; no existe un bucle abierto de replanteamiento ni una segunda síntesis generativa del supervisor. Las cifras y las coincidencias se devuelven directamente desde Python. La delegación semántica reutiliza el RAG existente.
+
+```mermaid
+flowchart TD
+  A[Captura y SHA-256 verificados] --> S[Supervisor: Ollama tools o reglas]
+  S --> T{Siguiente herramienta validada}
+  T --> E[estadisticas]
+  T --> R[ranking]
+  T --> B[buscar_competencias]
+  T --> C[clasificacion]
+  T --> Q[consulta_semantica]
+  E --> T
+  R --> T
+  B --> T
+  C --> T
+  Q --> T
+  T -->|Sin llamadas pendientes| F[Resultados y traza]
+```
+
+La búsqueda de competencias examina título y descripción completos, devuelve evidencia literal y distingue AND (`todas`) de OR (`alguna`). Las menciones no equivalen a requisitos obligatorios. La clasificación solo lee resultados previos verificados y conserva su propio denominador histórico; no se recalcula. `--sin-ia` admite únicamente una gramática explícita local. Si la única discrepancia de una consulta explícita es el operador AND/OR, se admite un reintento nativo guiado y se comprueba de nuevo el plan completo. El aviso distingue la llamada corregida del acierto inicial. Si no se obtiene una llamada válida, se identifica como `respaldo_reglas`, nunca como tool calling exitoso. RAG distingue una síntesis generativa de una selección extractiva de citas, sin reutilizar una síntesis rechazada. No se ejecutan comandos, URLs ni código propuestos por el LLM. No se crean nuevas capturas ni se escriben los resultados del supervisor en Git.
 
 ## 5. Plan de desarrollo por versiones
 
@@ -98,8 +123,8 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Interfaz local validada y etiqueta publicada; no consta el resultado de las 63 pruebas en Windows |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Validada en macOS Intel y Docker; 71/71 pruebas |
 | v0.8.0 / v0.8.1 | Clasificación semántica | Quinto agente, evaluación experimental, panel y filtro geográfico | Pruebas completas y verificación local/Docker | v0.8.1 publicada; 103/103 pruebas nativas y Docker |
-| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas con citas comprobadas y pruebas funcionales | v0.9.0 publicada con incidencias; v0.9.1 pendiente de validación |
-| v0.10.0 | Agentes con herramientas | Selección y uso controlado de herramientas | Flujos verificables | Prevista |
+| v0.9.0 / v0.9.1 | RAG | Recuperación de información local con ChromaDB | Respuestas con citas comprobadas y pruebas funcionales | v0.9.1 publicada; 127/127 pruebas en macOS y Docker; limitada calidad semántica |
+| v0.10.0 | Agentes con herramientas | Selección nativa y uso controlado de cinco herramientas | Pruebas y comprobaciones estrictas de tool calling | Candidata; validación funcional pendiente |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
 ## 6. Estructura actual del proyecto
@@ -114,6 +139,7 @@ job-market-analyzer/
 │   ├── classifier.py
 │   ├── scope.py
 │   ├── rag.py
+│   ├── supervisor.py
 │   └── reporter.py
 ├── data/
 │   ├── README.md
@@ -135,6 +161,7 @@ job-market-analyzer/
 │   ├── test_panel_classifier.py
 │   ├── test_scope.py
 │   ├── test_rag.py
+│   ├── test_supervisor.py
 │   └── test_docker.py
 ├── scripts/
 │   ├── __init__.py
@@ -142,6 +169,7 @@ job-market-analyzer/
 │   ├── evaluar_ollama.py
 │   ├── evaluar_reales.py
 │   ├── comprobar_rag.py
+│   ├── comprobar_supervisor.py
 │   └── comprobar_docker.py
 ├── docs/                       # Evaluaciones y cambios de versión
 ├── .streamlit/
@@ -611,13 +639,28 @@ python -m scripts.comprobar_rag
 
 La primera comprobación exige embeddings y ChromaDB, la segunda también generación local. Consulta [cambios de v0.9.0](docs/cambios-v0.9.0.md) para CLI, Docker, límites, pruebas y referencias. Se mantiene el flujo principal de cinco agentes sin indexación automática. No se publican datos reales, fragmentos ni salidas RAG.
 
+### 7.11. Supervisor y herramientas (v0.10.0)
+
+No se necesitan nuevas dependencias ni nuevos modelos respecto a v0.9.1. Con una captura local completa, sustituye `ID_EJECUCION` por su identificador real del historial:
+
+```bash
+python main.py supervisor ID_EJECUCION --pregunta "Which offers mention Python and SQL?" --sin-ia
+python main.py supervisor ID_EJECUCION --pregunta "Which offers mention Python and SQL?"
+python main.py supervisor ID_EJECUCION --pregunta "What are the top 3 skills?"
+python -m scripts.comprobar_supervisor --sin-ia
+python -m scripts.comprobar_supervisor
+python -m scripts.comprobar_supervisor --con-rag
+```
+
+El panel incorpora la octava pestaña **Supervisor y herramientas**. La selección de captura no ejecuta una consulta automáticamente. El resultado incluye el modo de decisión, los argumentos reales, el estado de cada herramienta y la traza de nodos. Las comprobaciones estrictas de IA exigen `tool_calling`, no aceptan un respaldo como éxito. La prueba adicional `--con-rag` exige respuesta semántica con una cita de la oferta demo esperada. Consulta [cambios de v0.10.0](docs/cambios-v0.10.0.md) para instalación, Docker y límites.
+
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Las etiquetas hasta v0.8.1 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
+Las etiquetas hasta v0.9.1 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
 
-Para actualizar a v0.9.0, utiliza las instrucciones de macOS en [cambios de v0.9.0](docs/cambios-v0.9.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.9.0 está publicada y no se modifica. Publicar v0.9.1 únicamente después de verificar las correcciones y las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
+Para actualizar a v0.10.0, parte de `v0.9.1` (`7d114fa`) y aplica el parche de esta candidata tras `git apply --check`. Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. Publica v0.10.0 únicamente después de verificar las pruebas y comprobaciones funcionales documentadas. La evaluación humana del clasificador y la calidad semántica general siguen pendientes.
 
 ## 9. Objetivo de la entrega final
 
@@ -634,4 +677,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-Tras validar y publicar la corrección v0.9.1, el siguiente hito previsto es la selección controlada de herramientas (v0.10.0). La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.
+Tras validar y publicar v0.10.0, la versión v1.0.0 consolidará la aplicación, documentación, pruebas, evaluación y memoria de la defensa.

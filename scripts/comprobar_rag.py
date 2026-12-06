@@ -38,6 +38,7 @@ def main():
             print("Modo:", r["modo"])
             print("Fuente recuperada:", r["fuentes"][0]["oferta_id"])
             if r["respuesta"]:
+                print("Estrategia:", r.get("estrategia_respuesta"))
                 print("Respuesta:", r["respuesta"])
                 print("Citas:", r["referencias"])
             if r.get("aviso"):

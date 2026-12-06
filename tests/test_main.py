@@ -27,10 +27,13 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("Recopilación, calidad y análisis de datos implementados.", result.stdout)
 
     def test_version(self) -> None:
-        self.assertIn("0.9.1", self.run_app("--version").stdout)
+        self.assertIn("0.10.0", self.run_app("--version").stdout)
 
     def test_rag_help(self):
         self.assertIn("--solo-busqueda", self.run_app("rag", "--help").stdout)
+
+    def test_supervisor_help(self):
+        self.assertIn("--sin-ia", self.run_app("supervisor", "--help").stdout)
 
     def test_demo_from_command_line(self) -> None:
         with TemporaryDirectory() as directory:
