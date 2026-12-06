@@ -14,6 +14,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit, urlunsplit
 
 from agents.collector import FIELDS
+from agents.scope import POLITICA_AMBITO, fuera_ambito, referencia_excluida
 
 
 class QualityError(Exception):
@@ -141,6 +142,9 @@ def clean_offers(rows: list[dict], expected_source: str,
         row = {field: _space(str(original.get(field) if original.get(field) is not None else ""))
                for field in FIELDS}
         row["descripcion"] = _description(str(original.get("descripcion") or ""))
+        if fuera_ambito(original) or fuera_ambito(row):
+            rejected["fuera_ambito_geografico"] += 1
+            continue
         if row["descripcion"] != str(original.get("descripcion") or ""):
             corrections["descripcion_limpiada"] += 1
         row["pais"] = row["pais"].upper()
@@ -185,6 +189,7 @@ def clean_offers(rows: list[dict], expected_source: str,
         cleaned.append(row)
     report = {
         "fuente": expected_source,
+        "politica_ambito": POLITICA_AMBITO,
         "fecha_validacion_utc": now.isoformat(),
         "registros_entrada": len(rows),
         "registros_validos": len(cleaned),
@@ -193,7 +198,8 @@ def clean_offers(rows: list[dict], expected_source: str,
         "motivos_rechazo": dict(sorted(rejected.items())),
         "correcciones": dict(sorted(corrections.items())),
         "valores_ausentes_en_validos": {field: missing[field] for field in FIELDS},
-        "consultas": sorted({str(row.get("consulta") or "").strip() for row in rows} - {""}),
+        "consultas": sorted({str(row.get("consulta") or "").strip() for row in rows
+                             if not referencia_excluida(str(row.get("consulta") or ""))} - {""}),
         "nota": "Captura local, no garantiza que todas las ofertas sigan vigentes. "
                 "No se imputan salarios ni se convierten monedas. Correcciones contadas antes de deduplicar.",
     }

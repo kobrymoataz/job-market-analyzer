@@ -61,3 +61,23 @@ class PanelUITests(unittest.TestCase):
         self.assertTrue(any("Ejecución completada" in e.value for e in self.app.success))
         self.assertEqual(self.app.metric[0].value, "3")
         self.assertEqual(len(list(self.root.iterdir())), 1)
+
+    def test_historial_muestra_clasificacion(self):
+        from test_panel_classifier import demo_clasificado
+        demo_clasificado(self.root)
+        with patch("panel.ejecutar_flujo", side_effect=AssertionError("No ejecutar al navegar")):
+            self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(m.label == "Ofertas clasificadas" and m.value == "3" for m in self.app.metric))
+
+    @unittest.skipUnless(HAS_GRAPH, "Instala LangGraph para probar la clasificación")
+    def test_boton_clasificacion_con_ia_simulada(self):
+        self.app.run()
+        self.app.checkbox(key="con_ia").check().run()
+        self.app.checkbox(key="clasificar_profesional").check().run()
+        from test_graph_classifier import informe_simulado
+        with patch("agents.classifier._predecir", side_effect=["backend", "data", "frontend"]), \
+             patch("graph.generar_informe", side_effect=informe_simulado):
+            self.app.button[0].click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(m.label == "Ofertas clasificadas" and m.value == "3" for m in self.app.metric))

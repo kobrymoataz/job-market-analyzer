@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.7.0"
+VERSION = "0.8.1"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -39,7 +39,7 @@ def main() -> int:
     run.add_argument("--demo", action="store_true", help="Usar datos ficticios")
     run.add_argument("--reutilizar", action="store_true", help="Usar una captura local sin consultar la API")
     run.add_argument("--sin-ia", action="store_true", help="Desactivar las consultas a la IA local")
-    run.add_argument("--clasificar", action="store_true", help="Incluir la clasificación profesional experimental")
+    run.add_argument("--clasificar", action="store_true", help="Incluir la clasificación profesional opcional")
     run.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
     run.add_argument("--keywords", default=KEYWORDS)
     run.add_argument("--pages", type=int, choices=range(1, 6), default=2)
@@ -145,7 +145,9 @@ def main() -> int:
             output = args.output_dir / "ofertas_demo.csv"
             source = "DEMO (datos ficticios, sin conexión)"
         else:
-            offers = collect_offers(args.keywords, args.pages, args.per_page)
+            conteos = {}
+            offers = collect_offers(args.keywords, args.pages, args.per_page, estadisticas=conteos)
+            print(f"Descartadas por ámbito geográfico: {conteos['descartadas_ambito']}")
             output = args.output_dir / "ofertas_raw.csv"
             source = "Himalayas (empleo remoto disponible desde España) | https://himalayas.app"
         count = export_csv(offers, output)

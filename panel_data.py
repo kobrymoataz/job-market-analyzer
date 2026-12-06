@@ -3,10 +3,15 @@
 import csv
 import io
 import json
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
 from agents.analyzer import SKILL_ALIASES
+from agents.classifier import CRITERIOS, SIN_CLASIFICAR
+from agents.quality import QualityError, read_csv
+from agents.reporter import MODELS
+from agents.scope import POLITICA_AMBITO, fuera_ambito
 
 
 class PanelError(ValueError):
@@ -37,6 +42,8 @@ def leer_estado(carpeta: Path) -> dict:
         raise PanelError("Fuente de ejecución desconocida.")
     if type(estado.get("demo")) is not bool or estado["demo"] != (estado["fuente"] == "DEMO_FICTICIO"):
         raise PanelError("Fuente y modo de ejecución incompatibles.")
+    if not estado["demo"] and estado.get("politica_ambito") != POLITICA_AMBITO:
+        raise PanelError("Captura anterior al ámbito actual. Ejecuta una nueva búsqueda o reutiliza la captura para volver a filtrarla.")
     eventos = estado.get("eventos")
     if not isinstance(eventos, list) or any(
         not isinstance(e, dict) or any(not isinstance(e.get(k), str) for k in
@@ -139,7 +146,69 @@ def cargar_resultados(raiz: Path, nombre: str) -> dict:
         raise PanelError("No se puede leer el informe final.") from exc
     if not informe.strip():
         raise PanelError("Informe final vacío.")
-    return {"estado": estado, "analisis": analisis, "calidad": calidad, "informe": informe}
+    if not estado["demo"]:
+        if calidad.get("politica_ambito") != POLITICA_AMBITO:
+            raise PanelError("Captura sin validación del ámbito actual.")
+        if fuera_ambito(analisis) or fuera_ambito(calidad) or fuera_ambito(informe):
+            raise PanelError("Resultados fuera del ámbito actual. Genera una nueva ejecución.")
+    clasificacion, error_clasificacion = None, None
+    if "clasificacion" in estado:
+        try:
+            clasificacion = cargar_clasificacion(carpeta, estado, total)
+        except (PanelError, QualityError, OSError, TypeError, ValueError, KeyError) as exc:
+            error_clasificacion = "Clasificación no verificable. Se conserva el análisis de competencias."
+    return {"estado": estado, "analisis": analisis, "calidad": calidad, "informe": informe,
+            "clasificacion": clasificacion, "error_clasificacion": error_clasificacion}
+
+
+def cargar_clasificacion(carpeta: Path, estado: dict, total: int) -> dict:
+    """Verifica resumen, filas y huella; devuelve únicamente datos agregados."""
+    meta = estado.get("clasificacion")
+    if not isinstance(meta, dict):
+        raise PanelError("Metadatos de clasificación ausentes.")
+    modo = meta.get("estado")
+    if modo == "error":
+        return {"estado": "error"}
+    if modo not in ("completada", "parcial", "sin_resultados", "omitida"):
+        raise PanelError("Estado de clasificación desconocido.")
+    resultado = _json(carpeta / "clasificacion.json")
+    if {k: v for k, v in resultado.items() if k != "resultados"} != meta:
+        raise PanelError("El resumen no coincide con la clasificación guardada.")
+    relativa = Path("processed") / f"intento_{estado['intentos']}" / "ofertas_clean.csv"
+    ofertas, huella = read_csv(carpeta / relativa)
+    if (len(ofertas) != total or resultado.get("total_ofertas") != total
+            or resultado.get("fuente") != estado["fuente"]
+            or resultado.get("archivo_entrada") != relativa.as_posix()
+            or resultado.get("sha256_entrada") != huella
+            or any(o["fuente"] != estado["fuente"] or fuera_ambito(o) for o in ofertas)):
+        raise PanelError("La clasificación no corresponde a la captura.")
+    if (modo == "omitida" and resultado.get("modelo") is not None
+            or modo != "omitida" and resultado.get("modelo") not in MODELS):
+        raise PanelError("Modelo de clasificación no válido.")
+    filas = resultado.get("resultados")
+    if not isinstance(filas, list) or len(filas) != total:
+        raise PanelError("Número de filas de clasificación incorrecto.")
+    categorias = (*CRITERIOS, SIN_CLASIFICAR)
+    conteos = Counter()
+    for i, (oferta, fila) in enumerate(zip(ofertas, filas), 1):
+        if (not isinstance(fila, dict) or type(fila.get("fila")) is not int
+                or fila["fila"] != i or fila.get("id") != (oferta["id"] or "")
+                or fila.get("categoria_profesional") not in categorias
+                or type(fila.get("texto_recortado")) is not bool):
+            raise PanelError("Fila de clasificación no válida.")
+        conteos[fila["categoria_profesional"]] += 1
+    recuentos = {c: conteos[c] for c in categorias}
+    sin = _entero(resultado.get("sin_clasificar"))
+    con = _entero(resultado.get("clasificadas"))
+    if (not isinstance(resultado.get("categorias"), dict)
+            or any(type(v) is not int for v in resultado["categorias"].values())
+            or resultado["categorias"] != recuentos or sin != conteos[SIN_CLASIFICAR]
+            or con + sin != total):
+        raise PanelError("Recuentos de clasificación incoherentes.")
+    esperado = "completada" if sin == 0 else "parcial" if con else "sin_resultados"
+    if (modo == "omitida" and con != 0) or (modo != "omitida" and modo != esperado):
+        raise PanelError("Estado incompatible con los recuentos.")
+    return {**meta, "textos_recortados": sum(f["texto_recortado"] for f in filas)}
 
 
 def filtrar_competencias(ranking: list[dict], texto: str = "", limite: int = 10) -> list[dict]:

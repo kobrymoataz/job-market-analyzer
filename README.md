@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión actual:** v0.7.0  
-**Estado:** Recopilación, calidad y análisis validados con datos reales en el equipo del estudiante (40 ofertas válidas, 29 empresas conocidas y 49 competencias detectadas en una ejecución de v0.4.0). En v0.5.0 se superaron 49 pruebas y se verificó el flujo LangGraph. Las capturas de la interfaz de v0.6.0 muestran una ejecución real previa en modo Ollama y una nueva ejecución demo en modo reglas. Las etiquetas v0.5.0 y v0.6.0 están publicadas en GitHub. Se ha preparado el despliegue v0.7.0 con Docker; falta verificar la construcción de la imagen, el contenedor y la conexión al Ollama del anfitrión en el equipo del estudiante.
+**Versión del código:** v0.8.1 (candidata a publicación)
+**Estado:** v0.7.0 validada en macOS Intel y Docker (71/71 pruebas; véase [validación](docs/validacion-v0.7.0.md)). En la rama de desarrollo se verificaron 87/87 pruebas, la clasificación demo con Ollama y un 18/20 de aciertos del clasificador integrado en ejemplos sintéticos. Esta entrega añade el panel de clasificación, la exclusión geográfica y las pruebas de verificación. 103/103 pruebas superadas en macOS. Pendiente: verificar Docker en el equipo del estudiante y evaluar una nueva captura real etiquetada. Véase [cambios de v0.8.0](docs/cambios-v0.8.0.md).
 
 ## 1. Descripción del proyecto
 
@@ -18,7 +18,7 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 - Recopilar ofertas de empleo de una fuente de datos cuyo uso esté permitido.
 - Validar y limpiar los datos recopilados, incluida la detección de duplicados.
 - Extraer competencias técnicas y calcular estadísticas reproducibles.
-- Coordinar agentes especializados en la recopilación, el análisis y la elaboración de informes.
+- Coordinar cinco agentes especializados, incluida la clasificación profesional opcional.
 - Mostrar estadísticas y resúmenes asistidos por IA en un panel web.
 - Proporcionar un despliegue reproducible mediante Docker y documentar el proyecto.
 
@@ -37,12 +37,13 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | Ollama / Llama 3.2 | Decisión sobre el enfoque del informe sin API de pago | v0.5.0 |
 | Streamlit | Panel web local, gráficos, filtros, historial y exportación | v0.6.0 |
 | Docker | Despliegue reproducible | v0.7.0 |
+| Ollama / Laya | Clasificación semántica y comparación experimental | v0.8.0 |
 
-Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. RAG, ChromaDB, Laya, FastAPI y PostgreSQL son posibles ampliaciones opcionales que no forman parte del alcance inicial.
+Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. Laya se conserva como experimento documentado; no es una dependencia del sistema principal. RAG y ChromaDB son ampliaciones previstas. FastAPI y PostgreSQL no son necesarios para esta versión.
 
 ## 4. Arquitectura multiagente
 
-El flujo de trabajo de v0.5.0 se implementa en `graph.py` mediante `StateGraph` de LangGraph. Cada nodo recibe el estado compartido y devuelve cambios y una decisión observable.
+El flujo de trabajo actualizado en v0.8.0 se implementa en `graph.py` mediante `StateGraph` de LangGraph. Cada nodo recibe el estado compartido y devuelve cambios y una decisión observable.
 
 ```text
 START
@@ -60,6 +61,10 @@ Validar calidad
 Analizador --> Estadísticas calculadas en Python
   |         +--> Error de análisis --> END (error)
   v
+¿Clasificar? -- Sí --> Clasificador (Ollama / sin clasificar)
+  | No                     |
+  +------------------------+
+  v
 Reporter --> LangChain + Ollama o reglas locales
   |
   v
@@ -73,9 +78,10 @@ Responsabilidades y decisiones:
 | Recolector | Consulta, modo y disponibilidad de la fuente | Recopila o reutiliza explícitamente una captura; detiene la ejecución ante errores |
 | Calidad | Esquema y validez de los registros | Limpia y valida; autoriza el análisis, solicita una nueva captura real o detiene el flujo |
 | Analizador | Ofertas limpias | Calcula estadísticas exactas; señala una cobertura baja; entrega el informe agregado |
+| Clasificador (opcional) | Título y descripción limpia y acotada | Predice una de cinco categorías profesionales; registra fallos sin inventar una categoría |
 | Reporter | Estadísticas agregadas y calidad | Elige el enfoque y una competencia mediante LLM local, valida la decisión y genera el informe; usa reglas si la IA no responde |
 
-Se combinan agentes basados en reglas con un agente de informes asistido por un LLM. No se trata de tres LLM autónomos ni de una sociedad de agentes distribuida. Los nodos cooperan intercambiando resultados a través del estado compartido. El modelo no ejecuta código ni realiza consultas web, no recibe las descripciones originales y no calcula las cifras. Las decisiones del modelo se restringen a opciones permitidas. Las ramas condicionales y el límite de intentos impiden bucles indefinidos. El panel web de v0.6.0 llama al mismo grafo sin duplicar la lógica de los agentes.
+Se combinan agentes basados en reglas con dos etapas asistidas por IA local. Los nodos cooperan mediante un estado compartido; no son una sociedad de agentes autónomos distribuidos. El clasificador recibe únicamente el título y la descripción limpia (hasta 200 y 3000 caracteres respectivamente) y devuelve una categoría validada. El reporter recibe solo estadísticas agregadas. Los modelos no ejecutan código, no consultan la web y no calculan las cifras. Las ramas condicionales y los límites de intentos impiden bucles indefinidos. Streamlit y la CLI llaman al mismo grafo.
 
 ## 5. Plan de desarrollo por versiones
 
@@ -89,7 +95,10 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.4.0 | Análisis de datos | Extracción de competencias y cálculo de estadísticas | Las estadísticas coinciden con los valores esperados de un conjunto de prueba conocido | Completada (34 pruebas y validación real en el equipo del estudiante) |
 | v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | 49 pruebas superadas; LangGraph y Ollama local validados; etiqueta publicada |
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Interfaz local validada y etiqueta publicada; no consta el resultado de las 63 pruebas en Windows |
-| v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Preparada; pendiente validación del contenedor |
+| v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Validada en macOS Intel y Docker; 71/71 pruebas |
+| v0.8.0 | Clasificación semántica | Quinto agente, evaluación experimental, panel y filtro geográfico | Pruebas completas y verificación local/Docker | Código preparado; validación final pendiente |
+| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas respaldadas por la captura | Prevista |
+| v0.10.0 | Agentes con herramientas | Selección y uso controlado de herramientas | Flujos verificables | Prevista |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
 ## 6. Estructura actual del proyecto
@@ -101,6 +110,8 @@ job-market-analyzer/
 │   ├── collector.py
 │   ├── quality.py
 │   ├── analyzer.py
+│   ├── classifier.py
+│   ├── scope.py
 │   └── reporter.py
 ├── data/
 │   ├── README.md
@@ -117,10 +128,18 @@ job-market-analyzer/
 │   ├── test_reporter.py
 │   ├── test_panel_data.py
 │   ├── test_panel_ui.py
+│   ├── test_classifier.py
+│   ├── test_graph_classifier.py
+│   ├── test_panel_classifier.py
+│   ├── test_scope.py
 │   └── test_docker.py
 ├── scripts/
 │   ├── __init__.py
+│   ├── evaluar_laya.py
+│   ├── evaluar_ollama.py
+│   ├── evaluar_reales.py
 │   └── comprobar_docker.py
+├── docs/                       # Evaluaciones y cambios de versión
 ├── .streamlit/
 │   └── config.toml
 ├── reports/                    # Resultados locales; excluidos de Git
@@ -558,45 +577,32 @@ En ese caso abre http://localhost:8502. Para volver al puerto por defecto, deté
 
 #### Resultados de pruebas y limitaciones
 
-Hay 71 pruebas unitarias y de integración: 63 de las versiones anteriores y 8 nuevas. En el entorno de preparación de v0.7.0 se ejecutó `python -m unittest discover -s tests -v` con 62 pruebas superadas y 9 omitidas por falta de LangGraph, LangChain-Ollama y Streamlit. El comprobador de extremo a extremo está incluido, pero no se dispone de Docker Engine ni se pudieron instalar esas dependencias en dicho entorno. No se ha construido ni ejecutado la imagen, ni se ha probado la comunicación real entre el contenedor y Ollama. Las comprobaciones de Docker descritas se deben ejecutar en el equipo del estudiante antes de etiquetar v0.7.0. La validación esperada es `Ran 71 tests`, `OK` sin omisiones, prueba de despliegue en modo reglas y prueba Ollama, si está disponible, con su modo real documentado. La prueba HTTP y el historial de demo se complementan con la comprobación manual del panel y la persistencia.
+En v0.7.0 había 71 pruebas unitarias y de integración: 63 de las versiones anteriores y 8 nuevas. En el entorno de preparación de v0.7.0 se ejecutó `python -m unittest discover -s tests -v` con 62 pruebas superadas y 9 omitidas por falta de LangGraph, LangChain-Ollama y Streamlit. El comprobador de extremo a extremo está incluido, pero no se dispone de Docker Engine ni se pudieron instalar esas dependencias en dicho entorno. No se ha construido ni ejecutado la imagen, ni se ha probado la comunicación real entre el contenedor y Ollama. Posteriormente el estudiante validó las 71 pruebas y las comprobaciones de Docker: véase [validación v0.7.0](docs/validacion-v0.7.0.md). La validación esperada es `Ran 71 tests`, `OK` sin omisiones, prueba de despliegue en modo reglas y prueba Ollama, si está disponible, con su modo real documentado. La prueba HTTP y el historial de demo se complementan con la comprobación manual del panel y la persistencia.
 
 Referencias oficiales: https://docs.docker.com/desktop/features/networking/networking-how-tos/, https://docs.docker.com/compose/how-tos/networking/, https://docs.streamlit.io/deploy/tutorials/docker y https://docs.ollama.com/faq.
+
+### 7.9. Clasificación profesional (v0.8.0)
+
+```bash
+python main.py run --demo --clasificar --sin-ia
+python main.py run --demo --clasificar --modelo llama3.2:3b
+python main.py run --keywords "software engineer" --pages 2 --clasificar
+```
+
+La categoría profesional es independiente del campo `categoria` de la fuente. Las opciones son `frontend`, `backend`, `data`, `devops` y `other`; `sin_clasificar` representa abstención/fallo, no un área profesional. La etapa es opcional; sin IA se registra como omitida si se solicita explícitamente. En el panel se activa IA local y después **Clasificar áreas profesionales**. La sexta pestaña muestra distribución, cobertura, estado y recorte del texto. No interpreta cobertura como exactitud. Se conserva `clasificacion.json` asociado al SHA-256 de la captura limpia.
+
+La consulta sigue usando `country=ES`. Se aplica una exclusión geográfica adicional del país de código `IL` (`ISR`), incluyendo menciones explícitas en el texto y restricciones de ubicación. Se descarta la oferta completa; no se reescriben descripciones ni listas de países. La captura nueva guarda solo registros admitidos. Al reutilizar una captura anterior, la calidad aplica nuevamente el filtro sin modificar el original. El historial real anterior a esta política no aparece en el panel; sigue conservado localmente. La muestra puede disminuir y no representa el mercado completo. La detección se basa en nombres y códigos explícitos, no geolocalización exhaustiva ni nacionalidad de candidatos.
+
+Laya se puede reproducir en un entorno separado con las versiones de [evaluación de Laya](docs/evaluacion-laya.md). No se instala PyTorch en la aplicación. La comparación sintética se documenta en [comparación de clasificadores](docs/comparacion-clasificadores.md). La evaluación real requiere una nueva ejecución filtrada y etiquetas humanas previas; el script `python -m scripts.evaluar_reales` incluye la opción de guardar y continuar. No se afirma una exactitud real hasta completar ese experimento.
+
 
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Las etiquetas v0.5.0 y v0.6.0 ya están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
+Las etiquetas v0.1.0 a v0.7.0 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
 
-Desde PowerShell, después de descomprimir el ZIP v0.7.0 en Descargas y detener el servidor anterior:
-
-```powershell
-$source = "$HOME\Downloads\job-market-analyzer-v0.7.0-es\job-market-analyzer"
-$target = "$HOME\Downloads\job-market-analyzer-v0.1.0-es\job-market-analyzer"
-if (-not (Test-Path "$target\.git")) { throw "Repositorio original no encontrado." }
-if (-not (Test-Path "$source\Dockerfile")) { throw "No se encuentra la versión nueva." }
-if (git -C $target status --porcelain) { throw "Hay cambios locales sin guardar." }
-robocopy $source $target /E /XD .git .venv venv __pycache__ raw processed reports /XF .env /R:2 /W:1
-if ($LASTEXITCODE -ge 8) { throw "Error de copia." }
-cd $target
-python main.py --version
-```
-
-Tras construir y validar el contenedor, revisar las pruebas y comprobar la persistencia:
-
-```powershell
-git status
-git check-ignore data/raw/ofertas_raw.csv data/processed/ofertas_clean.csv reports/analisis.json .env
-git add .
-git diff --cached --stat
-git status
-git commit -m "feat: incorporar Docker Compose y pruebas de despliegue"
-git tag -a v0.7.0 -m "Docker y pruebas"
-git push origin main
-git push origin v0.7.0
-```
-
-Revisa los archivos preparados antes del commit. No incluyas las capturas reales ni las salidas procesadas. No sobrescribas etiquetas ya publicadas. Se recomienda mantener el repositorio privado para el proyecto académico.
+Para actualizar a v0.8.0, utiliza las instrucciones de macOS en [cambios de v0.8.0](docs/cambios-v0.8.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.8.1 debe apuntar a la revisión aprobada en `main`, después de las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
 
 ## 9. Objetivo de la entrega final
 
@@ -613,4 +619,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-La versión v1.0.0 consolidará la aplicación, la documentación y las pruebas finales, e incorporará la memoria del proyecto y la preparación de la defensa. Antes de avanzar, valida el despliegue v0.7.0 y registra los resultados reales de Docker y Ollama.
+Tras validar y publicar v0.8.0, el siguiente hito previsto es RAG con ChromaDB. La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.

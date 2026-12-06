@@ -10,6 +10,7 @@ from textwrap import fill
 
 from agents.classifier import CRITERIOS, SIN_CLASIFICAR
 from agents.quality import QualityError, _write_atomic, read_csv
+from agents.scope import POLITICA_AMBITO, fuera_ambito
 
 
 DUDOSA = "dudosa"
@@ -28,13 +29,15 @@ def captura_local(carpeta):
     estado = cargar_json(carpeta / "estado.json")
     if estado["estado"] != "completado" or estado["fuente"] != "Himalayas":
         raise ValueError("Se necesita una captura real completada.")
+    if estado.get("politica_ambito") != POLITICA_AMBITO:
+        raise ValueError("Captura anterior al ámbito actual. Genera una nueva ejecución real filtrada.")
     intento = int(estado["intentos"])
     if intento not in (1, 2):
         raise ValueError("Intento de captura no valido.")
     ofertas, huella = read_csv(
         carpeta / "processed" / f"intento_{intento}" / "ofertas_clean.csv"
     )
-    if not ofertas or any(o["fuente"] != "Himalayas" for o in ofertas):
+    if not ofertas or any(o["fuente"] != "Himalayas" or fuera_ambito(o) for o in ofertas):
         raise ValueError("Captura vacia o de fuente no valida.")
     return ofertas, huella, carpeta / "raw" / f"intento_{intento}"
 
@@ -149,7 +152,7 @@ def evaluar(carpeta):
         "textos_recortados": recortadas,
         "matriz_confusion": {c: dict(matriz[c]) for c in CRITERIOS},
         "detalle": detalle,
-        "limitacion": "Una captura, un anotador; muestra no representativa.",
+        "limitacion": "Una captura; muestra no representativa. Documentar el anotador y cualquier ayuda de IA.",
     }
     guardar_json(run / "evaluacion_manual.json", informe)
     print("\n===== EVALUACION REAL =====")

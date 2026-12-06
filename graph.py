@@ -12,6 +12,7 @@ from agents.classifier import clasificar_ofertas
 from agents.collector import CollectionError, KEYWORDS, collect_demo, collect_offers, export_csv
 from agents.quality import QualityError, _write_atomic, process_csv, read_csv
 from agents.reporter import DEFAULT_MODEL, generar_informe, guardar_informe, resumen_clasificacion
+from agents.scope import POLITICA_AMBITO, referencia_excluida
 
 ROOT = Path(__file__).resolve().parent
 MAX_INTENTOS = 2
@@ -68,10 +69,13 @@ def recolector(state: Estado) -> dict:
             shutil.copyfile(origen, destino)
             detalle = "Captura local copiada; no implica vigencia actual."
         else:
+            conteos = {}
             ofertas = (collect_demo(Path(state["fixture"])) if state["demo"] else
-                       collect_offers(state["keywords"], state["pages"], state["per_page"]))
+                       collect_offers(state["keywords"], state["pages"], state["per_page"], estadisticas=conteos))
             cantidad = export_csv(ofertas, destino)
             detalle = f"{cantidad} registros recopilados."
+            if conteos:
+                detalle += f" {conteos['descartadas_ambito']} descartados por ámbito geográfico."
         return evento(state, "recolector", "validar", detalle, intentos=intento,
                       ruta_raw=str(destino), siguiente="calidad", error=None)
     except (CollectionError, OSError) as exc:
@@ -199,6 +203,8 @@ def ejecutar_flujo(*, demo: bool = False, reutilizar: bool = False, sin_ia: bool
     """Ejecuta una captura aislada y registra estado final y eventos para la futura interfaz."""
     if not keywords.strip() or not 1 <= pages <= 5 or not 1 <= per_page <= 20:
         raise WorkflowError("Parámetros de recopilación no válidos.")
+    if not demo and not reutilizar and referencia_excluida(keywords):
+        raise WorkflowError("Consulta fuera del ámbito geográfico configurado.")
     from agents.reporter import MODELS
     if modelo not in MODELS:
         raise WorkflowError("Modelo local no admitido.")
@@ -219,6 +225,7 @@ def ejecutar_flujo(*, demo: bool = False, reutilizar: bool = False, sin_ia: bool
     manifiesto = {key: final.get(key) for key in ("estado", "fuente", "directorio", "demo", "reutilizar", "intentos", "error", "informe", "eventos")}
     if clasificar:
         manifiesto["clasificacion"] = final.get("clasificacion")
+    manifiesto["politica_ambito"] = POLITICA_AMBITO
     manifiesto["fecha_fin_utc"] = datetime.now(timezone.utc).isoformat()
     _write_atomic(carpeta / "estado.json", lambda file: json.dump(manifiesto, file, ensure_ascii=False, indent=2))
     return manifiesto

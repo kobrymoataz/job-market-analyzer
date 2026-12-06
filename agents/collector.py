@@ -9,6 +9,8 @@ from time import sleep
 
 import requests
 
+from agents.scope import fuera_ambito, referencia_excluida
+
 API_URL = "https://himalayas.app/jobs/api/search"
 KEYWORDS = "software engineer"
 COUNTRY = "ES"
@@ -99,21 +101,24 @@ def _map_offer(offer: dict, source: str, collected_at: str, keywords: str,
 
 
 def collect_offers(keywords: str = KEYWORDS, pages: int = 2,
-                   per_page: int = 20) -> list[dict]:
+                   per_page: int = 20, *, estadisticas: dict | None = None) -> list[dict]:
     """Consulta hasta cinco páginas públicas; no requiere cuenta ni clave."""
     if not 1 <= pages <= 5 or not 1 <= per_page <= 20:
         raise CollectionError("Páginas: 1 a 5. Resultados guardados por página: 1 a 20.")
     if not keywords.strip():
         raise CollectionError("La búsqueda debe contener al menos una palabra clave.")
+    if referencia_excluida(keywords):
+        raise CollectionError("Consulta fuera del ámbito geográfico configurado.")
     collected_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     offers = []
+    descartadas = revisadas = 0
     with requests.Session() as session:
         for page in range(1, pages + 1):
             try:
                 response = session.get(
                     API_URL,
                     params={"country": COUNTRY, "q": keywords.strip(), "sort": "recent", "page": page},
-                    headers={"Accept": "application/json", "User-Agent": "JobMarketAnalyzer/0.7.0 (academic project)"},
+                    headers={"Accept": "application/json", "User-Agent": "JobMarketAnalyzer/0.8.1 (academic project)"},
                     timeout=20,
                 )
             except requests.RequestException:
@@ -130,6 +135,10 @@ def collect_offers(keywords: str = KEYWORDS, pages: int = 2,
             if not results:
                 break
             for item in results[:per_page]:
+                revisadas += 1
+                if fuera_ambito(item):
+                    descartadas += 1
+                    continue
                 row = _map_offer(item, "Himalayas", collected_at, keywords.strip(), page)
                 expiry = row["fecha_caducidad"]
                 if expiry and datetime.fromisoformat(expiry) <= datetime.now(timezone.utc):
@@ -137,6 +146,8 @@ def collect_offers(keywords: str = KEYWORDS, pages: int = 2,
                 offers.append(row)
             if page < pages:
                 sleep(1)
+    if estadisticas is not None:
+        estadisticas.update(revisadas=revisadas, descartadas_ambito=descartadas)
     return offers
 
 
@@ -148,13 +159,13 @@ def collect_demo(fixture: Path) -> list[dict]:
         raise CollectionError("No se pudo leer el archivo de demostración.") from None
     timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return [_map_offer(item, "DEMO_FICTICIO", timestamp, "demo", 1)
-            for item in _parse_results(payload)]
+            for item in _parse_results(payload) if not fuera_ambito(item)]
 
 
 def export_csv(offers: list[dict], output: Path) -> int:
     """Guarda una captura CSV de forma atómica si existen resultados."""
     if not offers:
-        raise CollectionError("No se encontraron ofertas vigentes. No se ha modificado el archivo anterior.")
+        raise CollectionError("No se encontraron ofertas vigentes dentro del ámbito. No se ha modificado el archivo anterior.")
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

@@ -35,6 +35,8 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         else:
             st.caption("Consulta la API pública de Himalayas. Solo al pulsar Ejecutar.")
         con_ia = st.checkbox("Usar IA local (Ollama)", value=False, key="con_ia")
+        clasificar = st.checkbox("Clasificar áreas profesionales", value=False, disabled=not con_ia, key="clasificar_profesional")
+        st.caption("Clasificación opcional; requiere Ollama y puede aumentar el tiempo de ejecución.")
         with st.form("configuracion"):
             keywords = st.text_input("Palabras clave", value=KEYWORDS, disabled=not nueva, max_chars=200)
             pages = st.slider("Páginas", 1, 5, 2, disabled=not nueva)
@@ -45,15 +47,16 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         st.divider()
         st.markdown("Fuente real: [Himalayas](https://himalayas.app/)")
         st.caption("Uso académico local. No publicar las capturas de ofertas.")
+        st.caption("Ámbito: España y exclusión geográfica adicional. Se descartan ofertas completas; el historial real anterior no se muestra.")
 
     if submit:
         # Una ejecución fallida no debe mostrar como nueva la selección anterior.
         st.session_state["ultimo_error"] = None
         st.session_state["ejecucion_elegida"] = None
         try:
-            with st.spinner("Ejecutando recolector, calidad, analizador y reporter..."):
+            with st.spinner("Ejecutando el sistema multiagente..."):
                 resultado = ejecutar_flujo(demo=demo, reutilizar=reutilizar, sin_ia=not con_ia,
-                                           modelo=modelo, keywords=keywords if nueva else KEYWORDS,
+                                           clasificar=bool(con_ia and clasificar), modelo=modelo, keywords=keywords if nueva else KEYWORDS,
                                            pages=pages if nueva else 2, per_page=per_page if nueva else 20,
                                            output_dir=output_dir, raw_dir=raw_dir)
             st.session_state["ejecucion_elegida"] = Path(resultado["directorio"]).name
@@ -77,7 +80,7 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         return
     if not runs:
         st.info("Selecciona Demostración en la barra lateral y pulsa Ejecutar sistema multiagente para empezar.")
-        st.markdown("**Flujo:** Recolector → Control de calidad → Analizador → Reporter")
+        st.markdown("**Flujo:** Recolector → Control de calidad → Analizador → Clasificador opcional → Reporter")
         return
 
     st.subheader("Historial de ejecuciones")
@@ -129,7 +132,7 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         col.metric(label, value)
     st.caption("Consulta: " + ", ".join(analisis.get("consultas") or ["No registrada"]))
     st.caption("Captura UTC: " + ", ".join(analisis.get("fechas_recopilacion_utc") or ["No registrada"]))
-    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes"])
+    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional"])
     with tabs[0]:
         st.subheader("Competencias más mencionadas")
         st.caption("Porcentaje de ofertas de la muestra completa que mencionan cada competencia. Las competencias pueden coexistir.")
@@ -182,6 +185,33 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
     with tabs[4]:
         mostrar_eventos(st, estado)
         st.caption("Los eventos reflejan decisiones observables del grafo, no razonamiento interno del modelo.")
+
+    with tabs[5]:
+        st.subheader("Clasificación profesional (experimental)")
+        st.caption("Predicciones de Ollama, independientes de las categorías de Himalayas. Cobertura no equivale a exactitud.")
+        c = datos["clasificacion"]
+        if datos["error_clasificacion"]:
+            st.warning(datos["error_clasificacion"])
+        elif c is None:
+            st.info("Clasificación no solicitada. Activa IA local y la opción de clasificación antes de ejecutar.")
+        elif c["estado"] == "error":
+            st.warning("La clasificación no está disponible. Se conserva el análisis de competencias.")
+        else:
+            st.caption(f"Estado de clasificación: {c['estado']} · Modelo: {c.get('modelo') or 'sin IA'}")
+            if c["estado"] != "completada":
+                st.warning("La clasificación no está completa; las ofertas sin clasificar se muestran por separado.")
+            cols = st.columns(3)
+            cols[0].metric("Ofertas clasificadas", c["clasificadas"])
+            cols[1].metric("Sin clasificar", c["sin_clasificar"])
+            cols[2].metric("Cobertura de clasificación", f"{100*c['clasificadas']/c['total_ofertas']:.2f} %")
+            filas = [{"Categoría": k, "Ofertas": v, "Porcentaje": round(100*v/c["total_ofertas"], 2)}
+                     for k, v in c["categorias"].items()]
+            st.bar_chart({"Categoría": [r["Categoría"] for r in filas], "Ofertas": [r["Ofertas"] for r in filas]},
+                         x="Categoría", y="Ofertas", horizontal=True, sort=False, color="#286F9D")
+            st.dataframe(filas, hide_index=True)
+            st.caption(f"Ofertas con texto recortado: {c['textos_recortados']}. Las categorías son mutuamente excluyentes.")
+            st.download_button("Descargar clasificación agregada (JSON)", json.dumps(c, ensure_ascii=False, indent=2),
+                               file_name=f"{nombre}_clasificacion.json", mime="application/json", key="descargar_clasificacion")
 
 
 def mostrar_eventos(st, estado: dict):

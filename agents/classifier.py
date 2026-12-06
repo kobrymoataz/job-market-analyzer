@@ -6,6 +6,7 @@ from collections import Counter
 import requests
 
 from agents.reporter import DEFAULT_MODEL, MODELS, ollama_base_url
+from agents.scope import fuera_ambito
 
 CRITERIOS = {
     "frontend": "User interfaces and client-side web development",
@@ -85,7 +86,7 @@ def clasificar_ofertas(ofertas: list[dict], modelo: str = DEFAULT_MODEL,
             descripcion = str(oferta.get("descripcion") or "").strip()
             recortado = len(titulo) > MAX_TITULO or len(descripcion) > MAX_DESCRIPCION
             categoria = SIN_CLASIFICAR
-            motivo = bloqueo
+            motivo = "fuera_ambito_geografico" if fuera_ambito(oferta) else bloqueo
             if not motivo:
                 if not titulo and not descripcion:
                     motivo = "texto_vacio"

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from agents.quality import QualityError, _url_key, _write_atomic, read_csv
+from agents.scope import fuera_ambito
 
 
 class AnalysisError(Exception):
@@ -123,6 +124,8 @@ def analyze_offers(rows: list[dict], expected_source: str) -> dict:
     skills = Counter()
     with_skills = 0
     for row in rows:
+        if fuera_ambito(row):
+            raise AnalysisError("Captura fuera del ámbito actual. Ejecuta clean de nuevo.")
         url = _url_key(row["url"])
         if (not row["titulo"].strip() or not row["descripcion"].strip() or not url
                 or row["pais"] != "ES" or row["filtro_ubicacion"] != "ES"):
@@ -143,7 +146,7 @@ def analyze_offers(rows: list[dict], expected_source: str) -> dict:
     return {
         "fuente": expected_source,
         "url_fuente": "https://himalayas.app/" if expected_source == "Himalayas" else None,
-        "ambito": "Ofertas remotas accesibles desde España; no representa todo el mercado laboral español.",
+        "ambito": "Ofertas remotas accesibles desde España con filtro geográfico adicional; no representa todo el mercado laboral español.",
         "consultas": sorted({row["consulta"] for row in rows if row["consulta"]}),
         "fechas_recopilacion_utc": sorted({row["fecha_recopilacion"] for row in rows if row["fecha_recopilacion"]}),
         "resumen": {
@@ -172,7 +175,7 @@ def analyze_offers(rows: list[dict], expected_source: str) -> dict:
                 "El diccionario no cubre todas las tecnologías ni elimina todos los términos ambiguos.",
                 "Las categorías, niveles y competencias pueden coexistir; sus porcentajes pueden sumar más de 100.",
                 "Los salarios pueden tener monedas y periodos distintos; solo se calcula su disponibilidad.",
-                "La muestra depende de las consultas y la captura. No garantiza vigencia actual ni representatividad nacional.",
+                "La muestra depende de las consultas, la captura y la exclusión geográfica adicional. No garantiza vigencia actual ni representatividad nacional.",
             ],
         },
     }

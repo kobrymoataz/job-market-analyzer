@@ -20,7 +20,7 @@ def comprobar_http() -> None:
             raise RuntimeError("El servidor Streamlit no está saludable.")
 
 
-def comprobar_resultado(raiz: Path, resultado: dict, con_ia: bool, modelo: str) -> None:
+def comprobar_resultado(raiz: Path, resultado: dict, con_ia: bool, modelo: str, clasificar: bool = False) -> None:
     """Comprueba los resultados conocidos y el modo real de generación."""
     if resultado.get("estado") != "completado":
         raise RuntimeError(f"El flujo demo falló: {resultado.get('error')}")
@@ -41,10 +41,17 @@ def comprobar_resultado(raiz: Path, resultado: dict, con_ia: bool, modelo: str) 
         raise RuntimeError(f"Modo esperado: {modo_esperado}; obtenido: {meta['modo']}. {meta.get('aviso') or ''}")
     if con_ia and meta.get("modelo") != modelo:
         raise RuntimeError("El modelo indicado no coincide con el solicitado.")
+    if clasificar:
+        c = datos.get("clasificacion")
+        esperado = "completada" if con_ia else "omitida"
+        cantidad = 3 if con_ia else 0
+        if not c or c.get("estado") != esperado or c.get("clasificadas") != cantidad:
+            raise RuntimeError("Clasificación demo no válida o incompleta.")
+        print(f"Clasificación: {esperado}, {cantidad}/3 ofertas clasificadas.")
     print(f"Flujo demo: 3 ofertas, 3 empresas, 7 competencias. Modo: {meta['modo']}.")
 
 
-def verificar(*, con_ia: bool = False, modelo: str = DEFAULT_MODEL) -> None:
+def verificar(*, con_ia: bool = False, modelo: str = DEFAULT_MODEL, clasificar: bool = False) -> None:
     comprobar_http()
     print("Servidor Streamlit: OK")
     # Probar escritura en ambos montajes sin tocar capturas ni historiales existentes.
@@ -57,19 +64,20 @@ def verificar(*, con_ia: bool = False, modelo: str = DEFAULT_MODEL) -> None:
             raise RuntimeError("No se puede escribir y leer en data.")
         with TemporaryDirectory(prefix="prueba_docker_", dir=ROOT / "reports") as carpeta_informes:
             raiz = Path(carpeta_informes)
-            resultado = ejecutar_flujo(demo=True, sin_ia=not con_ia, modelo=modelo,
+            resultado = ejecutar_flujo(demo=True, sin_ia=not con_ia, modelo=modelo, clasificar=clasificar,
                                         output_dir=raiz, raw_dir=Path(carpeta_datos))
-            comprobar_resultado(raiz, resultado, con_ia, modelo)
+            comprobar_resultado(raiz, resultado, con_ia, modelo, clasificar)
     print("Montajes y lectura de informes: OK")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--con-ia", action="store_true", help="Exigir una respuesta válida de Ollama")
+    parser.add_argument("--clasificar", action="store_true", help="Verificar también el clasificador profesional")
     parser.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
     args = parser.parse_args()
     try:
-        verificar(con_ia=args.con_ia, modelo=args.modelo)
+        verificar(con_ia=args.con_ia, modelo=args.modelo, clasificar=args.clasificar)
     except Exception as exc:
         print(f"Comprobación fallida: {exc}", file=sys.stderr)
         return 1
