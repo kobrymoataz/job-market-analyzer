@@ -118,5 +118,25 @@ def generar_informe(analisis: dict, calidad: dict, modelo: str = DEFAULT_MODEL,
     return "\n".join(lineas), meta
 
 
+def resumen_clasificacion(resumen: dict) -> str:
+    """Añade recuentos calculados en Python, sin pedir cifras al modelo."""
+    lineas = ["", "## Clasificación profesional (experimental)", "",
+              f"Estado: {resumen['estado']}."]
+    if resumen["estado"] == "error":
+        lineas.append("No se dispone de un resultado de clasificación verificable.")
+    else:
+        lineas.extend([f"- Ofertas clasificadas: {resumen['clasificadas']}/{resumen['total_ofertas']}",
+                       f"- Ofertas sin clasificar: {resumen['sin_clasificar']}"])
+        if resumen.get("modelo"):
+            lineas.append(f"- Modelo solicitado: {resumen['modelo']}")
+        for categoria, cantidad in resumen["categorias"].items():
+            lineas.append(f"- {categoria}: {cantidad}")
+        lineas.append("Detalle local: clasificacion.json.")
+    lineas.extend(["", "Las categorías profesionales son predicciones experimentales, "
+                   "distintas de las categorías de la fuente. La cobertura de clasificación "
+                   "no equivale a su exactitud.", ""])
+    return "\n".join(lineas)
+
+
 def guardar_informe(path: Path, texto: str) -> None:
     _write_atomic(path, lambda file: file.write(texto))

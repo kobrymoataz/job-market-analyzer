@@ -38,7 +38,8 @@ def main() -> int:
     run = subparsers.add_parser("run", help="Ejecutar el sistema multiagente completo")
     run.add_argument("--demo", action="store_true", help="Usar datos ficticios")
     run.add_argument("--reutilizar", action="store_true", help="Usar una captura local sin consultar la API")
-    run.add_argument("--sin-ia", action="store_true", help="Generar el informe con reglas locales")
+    run.add_argument("--sin-ia", action="store_true", help="Desactivar las consultas a la IA local")
+    run.add_argument("--clasificar", action="store_true", help="Incluir la clasificación profesional experimental")
     run.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
     run.add_argument("--keywords", default=KEYWORDS)
     run.add_argument("--pages", type=int, choices=range(1, 6), default=2)
@@ -63,7 +64,7 @@ def main() -> int:
         from graph import WorkflowError, ejecutar_flujo
         try:
             resultado = ejecutar_flujo(demo=args.demo, reutilizar=args.reutilizar, sin_ia=args.sin_ia,
-                                        modelo=args.modelo, keywords=args.keywords, pages=args.pages,
+                                        clasificar=args.clasificar, modelo=args.modelo, keywords=args.keywords, pages=args.pages,
                                         per_page=args.per_page, output_dir=args.output_dir, raw_dir=args.raw_dir)
         except (WorkflowError, OSError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
@@ -80,6 +81,11 @@ def main() -> int:
         print(f"Modo del informe: {meta['modo']}")
         if meta["aviso"]:
             print(f"Aviso: {meta['aviso']}")
+        clasificacion = resultado.get("clasificacion")
+        if clasificacion is not None:
+            print(f"Estado de clasificación: {clasificacion['estado']}")
+            if clasificacion["estado"] != "error":
+                print(f"Clasificación: {Path(resultado['directorio']) / 'clasificacion.json'}")
         print(f"Informe: {Path(resultado['directorio']) / 'informe.md'}")
         return 0
 
