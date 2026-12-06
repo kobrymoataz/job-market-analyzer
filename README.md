@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión del código:** v0.8.1 (candidata a publicación)
-**Estado:** v0.7.0 validada en macOS Intel y Docker (71/71 pruebas; véase [validación](docs/validacion-v0.7.0.md)). En la rama de desarrollo se verificaron 87/87 pruebas, la clasificación demo con Ollama y un 18/20 de aciertos del clasificador integrado en ejemplos sintéticos. Esta entrega añade el panel de clasificación, la exclusión geográfica y las pruebas de verificación. 103/103 pruebas superadas en macOS. Pendiente: verificar Docker en el equipo del estudiante y evaluar una nueva captura real etiquetada. Véase [cambios de v0.8.0](docs/cambios-v0.8.0.md).
+**Versión del código:** v0.9.0 (candidata a validación)
+**Estado:** v0.8.1 publicada y validada funcionalmente en macOS Intel y Docker (103/103 pruebas en ambos entornos; consulta real filtrada completada). Véase [validación de v0.8.1](docs/validacion-v0.8.1.md). Esta versión añade RAG local con ChromaDB y Ollama. Pendiente: pruebas completas en el equipo del estudiante y evaluación independiente de calidad de recuperación y clasificación sobre datos reales. Véase [cambios de v0.9.0](docs/cambios-v0.9.0.md).
 
 ## 1. Descripción del proyecto
 
@@ -38,8 +38,9 @@ La idea del proyecto ha sido aprobada por el profesor de la asignatura. La imple
 | Streamlit | Panel web local, gráficos, filtros, historial y exportación | v0.6.0 |
 | Docker | Despliegue reproducible | v0.7.0 |
 | Ollama / Laya | Clasificación semántica y comparación experimental | v0.8.0 |
+| ChromaDB / Ollama embeddings | Recuperación vectorial local y respuestas con referencias | v0.9.0 |
 
-Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. Laya se conserva como experimento documentado; no es una dependencia del sistema principal. RAG y ChromaDB son ampliaciones previstas. FastAPI y PostgreSQL no son necesarios para esta versión.
+Estas tecnologías son decisiones de diseño previstas, no una lista confirmada de requisitos obligatorios de la asignatura. Se ha sustituido Adzuna por Himalayas para evitar cuentas de pago y credenciales obligatorias. La fuente se limita a ofertas remotas accesibles desde España; no representa todos los empleos españoles. El acceso real se comprobó en el equipo del estudiante. Se han observado ejecuciones correctas de LangGraph, Ollama local y el panel web en el equipo del estudiante. Laya se conserva como experimento documentado; no es una dependencia del sistema principal. RAG y ChromaDB se incorporan en esta versión candidata. FastAPI y PostgreSQL no son necesarios para esta versión.
 
 ## 4. Arquitectura multiagente
 
@@ -96,8 +97,8 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.5.0 | Sistema multiagente | Agentes recolector, analizador y de informes coordinados mediante LangGraph | El flujo completo funciona, gestiona fallos y genera un informe local validado | 49 pruebas superadas; LangGraph y Ollama local validados; etiqueta publicada |
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Interfaz local validada y etiqueta publicada; no consta el resultado de las 63 pruebas en Windows |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Validada en macOS Intel y Docker; 71/71 pruebas |
-| v0.8.0 | Clasificación semántica | Quinto agente, evaluación experimental, panel y filtro geográfico | Pruebas completas y verificación local/Docker | Código preparado; validación final pendiente |
-| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas respaldadas por la captura | Prevista |
+| v0.8.0 / v0.8.1 | Clasificación semántica | Quinto agente, evaluación experimental, panel y filtro geográfico | Pruebas completas y verificación local/Docker | v0.8.1 publicada; 103/103 pruebas nativas y Docker |
+| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas con citas comprobadas y pruebas funcionales | Código candidato; validación pendiente |
 | v0.10.0 | Agentes con herramientas | Selección y uso controlado de herramientas | Flujos verificables | Prevista |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
@@ -112,6 +113,7 @@ job-market-analyzer/
 │   ├── analyzer.py
 │   ├── classifier.py
 │   ├── scope.py
+│   ├── rag.py
 │   └── reporter.py
 ├── data/
 │   ├── README.md
@@ -132,12 +134,14 @@ job-market-analyzer/
 │   ├── test_graph_classifier.py
 │   ├── test_panel_classifier.py
 │   ├── test_scope.py
+│   ├── test_rag.py
 │   └── test_docker.py
 ├── scripts/
 │   ├── __init__.py
 │   ├── evaluar_laya.py
 │   ├── evaluar_ollama.py
 │   ├── evaluar_reales.py
+│   ├── comprobar_rag.py
 │   └── comprobar_docker.py
 ├── docs/                       # Evaluaciones y cambios de versión
 ├── .streamlit/
@@ -596,13 +600,24 @@ La consulta sigue usando `country=ES`. Se aplica una exclusión geográfica adic
 Laya se puede reproducir en un entorno separado con las versiones de [evaluación de Laya](docs/evaluacion-laya.md). No se instala PyTorch en la aplicación. La comparación sintética se documenta en [comparación de clasificadores](docs/comparacion-clasificadores.md). La evaluación real requiere una nueva ejecución filtrada y etiquetas humanas previas; el script `python -m scripts.evaluar_reales` incluye la opción de guardar y continuar. No se afirma una exactitud real hasta completar ese experimento.
 
 
+### 7.10. Consulta RAG (v0.9.0)
+
+Instala las dependencias actualizadas y descarga una vez `ollama pull nomic-embed-text:v1.5`. El séptimo apartado del panel, **Consulta RAG**, permite preguntar sobre la captura seleccionada, sin recopilar nuevos anuncios. ChromaDB almacena temporalmente los embeddings de fragmentos; se verifica la captura y se eliminan ofertas caducadas conocidas de la recuperación. El modelo puede abstenerse; las citas literales se validan y las respuestas no son una garantía de exactitud. Para probar el flujo:
+
+```bash
+python -m scripts.comprobar_rag --solo-busqueda
+python -m scripts.comprobar_rag
+```
+
+La primera comprobación exige embeddings y ChromaDB, la segunda también generación local. Consulta [cambios de v0.9.0](docs/cambios-v0.9.0.md) para CLI, Docker, límites, pruebas y referencias. Se mantiene el flujo principal de cinco agentes sin indexación automática. No se publican datos reales, fragmentos ni salidas RAG.
+
 ## 8. Flujo de trabajo con Git
 
 Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semánticas. Conserva el mismo directorio de trabajo que contiene `.git`. No ejecutes `git init` de nuevo ni reemplaces `.git` al copiar los archivos de una versión nueva. Los archivos `.env`, `.venv` y los datos e informes generados permanecen fuera del repositorio.
 
-Las etiquetas v0.1.0 a v0.7.0 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
+Las etiquetas hasta v0.8.1 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
 
-Para actualizar a v0.8.0, utiliza las instrucciones de macOS en [cambios de v0.8.0](docs/cambios-v0.8.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.8.1 debe apuntar a la revisión aprobada en `main`, después de las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
+Para actualizar a v0.9.0, utiliza las instrucciones de macOS en [cambios de v0.9.0](docs/cambios-v0.9.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.9.0 debe apuntar a la revisión aprobada en `main`, después de las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
 
 ## 9. Objetivo de la entrega final
 
@@ -619,4 +634,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-Tras validar y publicar v0.8.0, el siguiente hito previsto es RAG con ChromaDB. La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.
+Tras validar y publicar v0.9.0, el siguiente hito previsto es la selección controlada de herramientas (v0.10.0). La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.

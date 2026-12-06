@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.8.1"
+VERSION = "0.9.0"
 ROOT = Path(__file__).resolve().parent
 
 
@@ -46,6 +46,13 @@ def main() -> int:
     run.add_argument("--per-page", type=int, choices=range(1, 21), default=20)
     run.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "runs")
     run.add_argument("--raw-dir", type=Path, default=ROOT / "data" / "raw")
+    rag = subparsers.add_parser("rag", help="Consultar una ejecución local con RAG")
+    rag.add_argument("ejecucion", help="Identificador demo_ o real_ del historial")
+    rag.add_argument("--pregunta", required=True)
+    rag.add_argument("--modelo", choices=MODELS, default=DEFAULT_MODEL)
+    rag.add_argument("--k", type=int, choices=range(1, 4), default=3)
+    rag.add_argument("--solo-busqueda", action="store_true", help="Recuperar candidatos sin generar respuesta")
+    rag.add_argument("--output-dir", type=Path, default=ROOT / "reports" / "runs")
     args = parser.parse_args()
 
     if args.command is None:
@@ -59,6 +66,18 @@ def main() -> int:
         print("Ejecuta: python main.py run --demo --sin-ia")
         print("Panel web: python -m streamlit run app.py")
         return 0
+
+    if args.command == "rag":
+        from agents.rag import RagError, consultar
+        import json
+        try:
+            resultado = consultar(args.output_dir, args.ejecucion, args.pregunta,
+                                  modelo=args.modelo, k=args.k, solo_busqueda=args.solo_busqueda)
+        except RagError as exc:
+            print(f"Error RAG: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(resultado, ensure_ascii=False, indent=2))
+        return 1 if resultado["modo"] == "respaldo" else 0
 
     if args.command == "run":
         from graph import WorkflowError, ejecutar_flujo

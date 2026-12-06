@@ -81,3 +81,25 @@ class PanelUITests(unittest.TestCase):
             self.app.button[0].click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any(m.label == "Ofertas clasificadas" and m.value == "3" for m in self.app.metric))
+
+    def test_rag_solo_al_enviar_y_no_mezcla_capturas(self):
+        from agents.rag import cargar_captura
+        carpeta = crear_demo(self.root, "demo_rag_1")
+        _, meta = cargar_captura(self.root, carpeta.name)
+        r = dict(meta, pregunta="Python", modo="solo_busqueda", fragmentos_indexados=3,
+                 ofertas_recortadas=0, respuesta="", referencias=[], aviso=None, fuentes=[])
+        with patch("panel.consultar", return_value=r) as consultar:
+            self.app.run()
+            self.assertFalse(self.app.exception)
+            consultar.assert_not_called()
+            self.app.text_input(key="pregunta_rag").set_value("Python")
+            boton = next(b for b in self.app.button if b.label == "Consultar RAG")
+            boton.click().run()
+            self.assertFalse(self.app.exception)
+            consultar.assert_called_once()
+            self.assertTrue(any("Pregunta procesada: Python" in c.value for c in self.app.caption))
+            crear_demo(self.root, "demo_rag_2")
+            self.app.selectbox(key="ejecucion_elegida").set_value("demo_rag_2").run()
+            self.assertFalse(self.app.exception)
+            self.assertFalse(any("Pregunta procesada:" in c.value for c in self.app.caption))
+            consultar.assert_called_once()

@@ -8,6 +8,7 @@ from agents.reporter import MODELS
 from graph import ROOT, WorkflowError, ejecutar_flujo
 from panel_data import PanelError, cargar_resultados, csv_competencias, filtrar_competencias, historial
 from main import VERSION
+from agents.rag import RagError, cargar_captura, consultar, enlace_valido
 
 
 def render(output_dir: Path | None = None, raw_dir: Path | None = None):
@@ -132,7 +133,7 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         col.metric(label, value)
     st.caption("Consulta: " + ", ".join(analisis.get("consultas") or ["No registrada"]))
     st.caption("Captura UTC: " + ", ".join(analisis.get("fechas_recopilacion_utc") or ["No registrada"]))
-    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional"])
+    tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional", "Consulta RAG"])
     with tabs[0]:
         st.subheader("Competencias más mencionadas")
         st.caption("Porcentaje de ofertas de la muestra completa que mencionan cada competencia. Las competencias pueden coexistir.")
@@ -212,6 +213,61 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
             st.caption(f"Ofertas con texto recortado: {c['textos_recortados']}. Las categorías son mutuamente excluyentes.")
             st.download_button("Descargar clasificación agregada (JSON)", json.dumps(c, ensure_ascii=False, indent=2),
                                file_name=f"{nombre}_clasificacion.json", mime="application/json", key="descargar_clasificacion")
+
+    with tabs[6]:
+        st.subheader("Consulta RAG local")
+        st.caption("Solo sobre la ejecución seleccionada. No consulta Himalayas ni mezcla capturas. "
+                   "Requiere Ollama y nomic-embed-text:v1.5; las preguntas en inglés pueden funcionar mejor.")
+        with st.form("consulta_rag"):
+            pregunta = st.text_input("Pregunta sobre las ofertas", max_chars=400, key="pregunta_rag")
+            modelo_rag = st.selectbox("Modelo para la respuesta", MODELS, key="modelo_rag")
+            solo_busqueda = st.checkbox("Solo recuperar fragmentos (sin respuesta generada)", key="solo_busqueda_rag")
+            enviar = st.form_submit_button("Consultar RAG")
+        # No conservar respuestas de otra captura ni disparar consultas al navegar.
+        if enviar:
+            st.session_state.pop("resultado_rag", None)
+            try:
+                with st.spinner("Indexando temporalmente la captura y recuperando fragmentos..."):
+                    r = consultar(output_dir, nombre, pregunta, modelo=modelo_rag, solo_busqueda=solo_busqueda)
+                st.session_state["resultado_rag"] = r
+            except RagError as exc:
+                st.error(str(exc))
+        r = st.session_state.get("resultado_rag")
+        if r and (r["ejecucion"] != nombre or r["sha256_entrada"] != analisis.get("sha256_entrada")):
+            st.session_state.pop("resultado_rag", None)
+            r = None
+        if r:
+            try:
+                _, actual = cargar_captura(output_dir, nombre)
+                if (r["sha256_entrada"] != actual["sha256_entrada"]
+                        or r["ofertas_indexadas"] != actual["ofertas_indexadas"]):
+                    raise RagError("La captura o su vigencia ha cambiado.")
+            except RagError:
+                st.session_state.pop("resultado_rag", None)
+                st.warning("Resultado RAG anterior descartado. Consulta de nuevo la captura.")
+                r = None
+        if r:
+            st.caption(f"Pregunta procesada: {r['pregunta']}")
+            st.caption(f"Modo: {r['modo']} · {r['ofertas_indexadas']} ofertas · {r['fragmentos_indexados']} fragmentos")
+            st.caption(f"Caducadas omitidas: {r['caducadas_omitidas']} · Ofertas con recorte: {r['ofertas_recortadas']}")
+            if r["modo"] == "rag":
+                st.text(r["respuesta"])
+                st.caption("Referencias y citas literales verificadas; la interpretación del modelo puede contener errores.")
+                for cita in r["referencias"]:
+                    st.text(f"[{cita['id']}] {cita['cita']}")
+            elif r["modo"] == "sin_evidencia":
+                st.info("El modelo no encontró evidencia suficiente para responder.")
+            elif r["aviso"]:
+                st.warning(r["aviso"])
+            st.caption("Candidatos recuperados: proximidad vectorial, no probabilidad de relevancia.")
+            for f in r["fuentes"]:
+                with st.expander(f"[{f['referencia']}] {f['titulo']}"):
+                    st.text(f["texto"])
+                    st.caption(f"Fila {f['fila']} · Distancia coseno: {f['distancia_coseno']:.4f}")
+                    if not estado["demo"] and enlace_valido(f["url"]):
+                        st.link_button("Ver oferta original", f["url"])
+            if not estado["demo"]:
+                st.markdown("Fuente: [Himalayas](https://himalayas.app/). Uso local; no distribuir descripciones.")
 
 
 def mostrar_eventos(st, estado: dict):
