@@ -2,7 +2,6 @@
 
 from time import perf_counter
 
-from laya import Router
 
 
 CRITERIOS = {
@@ -117,6 +116,8 @@ def predecir(router, texto, criterios):
 
 
 def main():
+    from laya import Router
+
     router = Router(device="cpu")
     inverso = dict(reversed(list(CRITERIOS.items())))
 
