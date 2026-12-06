@@ -40,6 +40,8 @@ def main():
             if r["respuesta"]:
                 print("Respuesta:", r["respuesta"])
                 print("Citas:", r["referencias"])
+            if r.get("aviso"):
+                print("Aviso:", r["aviso"])
             comprobar_resultado(r, args.solo_busqueda)
         print("Comprobación RAG: OK")
         return 0

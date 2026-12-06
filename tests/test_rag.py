@@ -81,6 +81,7 @@ class CapturaTests(unittest.TestCase):
             r = rag.consultar(self.raiz, self.carpeta.name, "Data engineering")
         self.assertEqual((r["modo"], r["respuesta"], r["referencias"]), ("respaldo", "", []))
         self.assertEqual(len(r["fuentes"]), 1)
+        self.assertIn("Motivo: Fallo", r["aviso"])
 
 
 class FragmentosTests(unittest.TestCase):
@@ -108,6 +109,35 @@ class RespuestaTests(unittest.TestCase):
             with self.subTest(texto=texto), self.assertRaises(rag.RagError):
                 rag.validar_respuesta({"respuesta":texto,"referencias":[{"id":id_,"cita":cita}]}, [fuente()])
 
+    def test_generacion_extractiva_sin_marca_observada(self):
+        d = {"respuesta": "ETL, Python y PostgreSQL",
+             "referencias": [{"id": "F1", "cita": "ETL, Python y PostgreSQL."}]}
+        with patch("agents.rag._post", return_value={"message": {"content": json.dumps(d)}}):
+            texto, citas = rag.generar(None, "llama3.2:3b", "Tecnologias", [fuente()])
+        self.assertEqual(texto, "ETL, Python y PostgreSQL [F1]")
+        self.assertEqual(citas, d["referencias"])
+        self.assertEqual(rag.validar_respuesta({"respuesta": texto, "referencias": citas}, [fuente()]), (texto, citas))
+        self.assertEqual(d["respuesta"], "ETL, Python y PostgreSQL")
+
+    def test_formato_extractivo_no_admite_citas_falsas(self):
+        for id_, cita in [("F2", "ETL, Python y PostgreSQL."), ("F1", "ETL, Python y MongoDB.")]:
+            d = {"respuesta": cita.removesuffix("."), "referencias": [{"id": id_, "cita": cita}]}
+            with self.subTest(id=id_, cita=cita), patch("agents.rag._post", return_value={"message": {"content": json.dumps(d)}}):
+                with self.assertRaises(rag.RagError):
+                    rag.generar(None, "llama3.2:3b", "Tecnologias", [fuente()])
+
+    def test_formato_extractivo_no_repara_afirmaciones_o_marcas_incorrectas(self):
+        cita = {"id": "F1", "cita": "ETL, Python y PostgreSQL."}
+        for texto, referencias in [("Python es obligatorio", [cita]),
+                                    ("ETL, Python y PostgreSQL [F2]", [cita]),
+                                    ("ETL, Python y PostgreSQL", [cita, {"id": "F2", "cita": "JavaScript y React."}]),
+                                    ("ETL, Python y PostgreSQL", []),
+                                    ("ETL, Python y PostgreSQL", [None])]:
+            d = {"respuesta": texto, "referencias": referencias}
+            with self.subTest(texto=texto, referencias=referencias), patch("agents.rag._post", return_value={"message": {"content": json.dumps(d)}}):
+                with self.assertRaises(rag.RagError):
+                    rag.generar(None, "llama3.2:3b", "Tecnologias", [fuente(), fuente("F2", "JavaScript y React.")])
+
     def test_ollama_local_y_sin_redireccion(self):
         session = MagicMock()
         session.post.return_value.status_code = 302
@@ -119,6 +149,13 @@ class RespuestaTests(unittest.TestCase):
             with self.assertRaises(rag.RagError):
                 rag._post(session, "/api/embed", {}, 5)
             session.post.assert_not_called()
+
+    def test_embed_404_diagnostico(self):
+        session = MagicMock()
+        session.post.return_value.status_code = 404
+        with self.assertRaisesRegex(rag.RagError, "ollama pull nomic-embed-text:v1.5"):
+            rag._embeddings(session, ["Python"])
+        session.post.assert_called_once()
 
     def test_dimensiones_y_valores_embeddings(self):
         v = [0.0]*768

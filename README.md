@@ -4,8 +4,8 @@ Sistema multiagente de análisis de ofertas de empleo
 
 **Asignatura:** Sistemas Multiagentes, Universidad de Castilla-La Mancha (UCLM)  
 **Tipo de proyecto:** Individual  
-**Versión del código:** v0.9.0 (candidata a validación)
-**Estado:** v0.8.1 publicada y validada funcionalmente en macOS Intel y Docker (103/103 pruebas en ambos entornos; consulta real filtrada completada). Véase [validación de v0.8.1](docs/validacion-v0.8.1.md). Esta versión añade RAG local con ChromaDB y Ollama. Pendiente: pruebas completas en el equipo del estudiante y evaluación independiente de calidad de recuperación y clasificación sobre datos reales. Véase [cambios de v0.9.0](docs/cambios-v0.9.0.md).
+**Versión del código:** v0.9.1 (corrección pendiente de validación)
+**Estado:** v0.8.1 publicada y validada funcionalmente en macOS Intel y Docker (103/103 pruebas en ambos entornos; consulta real filtrada completada). Véase [validación de v0.8.1](docs/validacion-v0.8.1.md). Esta versión añade RAG local con ChromaDB y Ollama. En v0.9.0 se instalaron las dependencias y se construyó Docker; 121/123 pruebas superadas tanto en macOS como en Docker. Dos pruebas de interfaz fallaron y el modelo de embeddings no se descargó por un error TLS. La revisión v0.9.1 corrige la selección de los controles en las pruebas y mejora el diagnóstico HTTP 404. Véase [corrección v0.9.1](docs/correccion-v0.9.1.md). La primera corrección superó 124/124 pruebas en macOS y Docker. Se importó Nomic desde su GGUF oficial con SHA-256 verificado y se validó la recuperación real en macOS. Una segunda corrección aborda la ausencia de marcas de cita en respuestas extractivas y mantiene el validador original. Pendiente: verificar las 127 pruebas, la generación RAG con el modelo real en ambos entornos y evaluar la calidad de recuperación y clasificación. Véase [cambios de v0.9.0](docs/cambios-v0.9.0.md).
 
 ## 1. Descripción del proyecto
 
@@ -98,7 +98,7 @@ El desarrollo sigue un enfoque incremental con versionado semántico (Semantic V
 | v0.6.0 | Panel web | Gráficos, filtros e informes asistidos por IA | El usuario puede explorar los resultados reales del análisis desde un navegador | Interfaz local validada y etiqueta publicada; no consta el resultado de las 63 pruebas en Windows |
 | v0.7.0 | Docker y pruebas | Configuración de Docker y pruebas de extremo a extremo | La aplicación se inicia en Docker y supera las pruebas principales | Validada en macOS Intel y Docker; 71/71 pruebas |
 | v0.8.0 / v0.8.1 | Clasificación semántica | Quinto agente, evaluación experimental, panel y filtro geográfico | Pruebas completas y verificación local/Docker | v0.8.1 publicada; 103/103 pruebas nativas y Docker |
-| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas con citas comprobadas y pruebas funcionales | Código candidato; validación pendiente |
+| v0.9.0 | RAG | Recuperación de información local con ChromaDB | Respuestas con citas comprobadas y pruebas funcionales | v0.9.0 publicada con incidencias; v0.9.1 pendiente de validación |
 | v0.10.0 | Agentes con herramientas | Selección y uso controlado de herramientas | Flujos verificables | Prevista |
 | v1.0.0 | Versión final | Aplicación estable, documentación, memoria y preparación de la defensa | La versión se puede reproducir y demostrar | Pendiente |
 
@@ -617,7 +617,7 @@ Se mantiene la rama `main` y se utilizan Conventional Commits y etiquetas semán
 
 Las etiquetas hasta v0.8.1 están publicadas. Antes de actualizar, comprueba el estado del repositorio original. No copies el directorio `.git` ni ejecutes `git init`.
 
-Para actualizar a v0.9.0, utiliza las instrucciones de macOS en [cambios de v0.9.0](docs/cambios-v0.9.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.9.0 debe apuntar a la revisión aprobada en `main`, después de las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
+Para actualizar a v0.9.0, utiliza las instrucciones de macOS en [cambios de v0.9.0](docs/cambios-v0.9.0.md). Conserva `.git`, `.venv`, `.env`, `data/raw`, `data/processed` y `reports`. No uses una copia recursiva con borrado. Revisa los cambios antes del commit; no publiques capturas reales ni salidas procesadas. No sobrescribas etiquetas ya publicadas. La etiqueta v0.9.0 está publicada y no se modifica. Publicar v0.9.1 únicamente después de verificar las correcciones y las comprobaciones funcionales. Documenta por separado la evaluación real pendiente.
 
 ## 9. Objetivo de la entrega final
 
@@ -634,4 +634,4 @@ El formato exacto de entrega y la fecha límite deberán confirmarse con el prof
 
 ## 10. Próximo hito
 
-Tras validar y publicar v0.9.0, el siguiente hito previsto es la selección controlada de herramientas (v0.10.0). La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.
+Tras validar y publicar la corrección v0.9.1, el siguiente hito previsto es la selección controlada de herramientas (v0.10.0). La versión v1.0.0 consolidará la aplicación, documentación, pruebas y memoria de la defensa.

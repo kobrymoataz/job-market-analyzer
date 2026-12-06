@@ -27,7 +27,7 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("Recopilación, calidad y análisis de datos implementados.", result.stdout)
 
     def test_version(self) -> None:
-        self.assertIn("0.9.0", self.run_app("--version").stdout)
+        self.assertIn("0.9.1", self.run_app("--version").stdout)
 
     def test_rag_help(self):
         self.assertIn("--solo-busqueda", self.run_app("rag", "--help").stdout)

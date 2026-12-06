@@ -48,7 +48,7 @@ class PanelUITests(unittest.TestCase):
         crear_demo(self.root)
         self.app.run()
         with patch("panel.ejecutar_flujo", side_effect=WorkflowError("Fallo de prueba")):
-            self.app.button[0].click().run()
+            next(b for b in self.app.button if b.label == "Ejecutar sistema multiagente").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any("Fallo de prueba" in e.value for e in self.app.error))
         self.assertFalse(self.app.metric)
@@ -56,7 +56,7 @@ class PanelUITests(unittest.TestCase):
     @unittest.skipUnless(HAS_GRAPH, "Instala LangGraph para probar el botón de ejecución")
     def test_ejecutar_demo_con_grafo_real(self):
         self.app.run()
-        self.app.button[0].click().run()
+        next(b for b in self.app.button if b.label == "Ejecutar sistema multiagente").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any("Ejecución completada" in e.value for e in self.app.success))
         self.assertEqual(self.app.metric[0].value, "3")
@@ -78,28 +78,33 @@ class PanelUITests(unittest.TestCase):
         from test_graph_classifier import informe_simulado
         with patch("agents.classifier._predecir", side_effect=["backend", "data", "frontend"]), \
              patch("graph.generar_informe", side_effect=informe_simulado):
-            self.app.button[0].click().run()
+            next(b for b in self.app.button if b.label == "Ejecutar sistema multiagente").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any(m.label == "Ofertas clasificadas" and m.value == "3" for m in self.app.metric))
 
     def test_rag_solo_al_enviar_y_no_mezcla_capturas(self):
         from agents.rag import cargar_captura
         carpeta = crear_demo(self.root, "demo_rag_1")
+        otra = crear_demo(self.root, "demo_rag_2")
         _, meta = cargar_captura(self.root, carpeta.name)
         r = dict(meta, pregunta="Python", modo="solo_busqueda", fragmentos_indexados=3,
                  ofertas_recortadas=0, respuesta="", referencias=[], aviso=None, fuentes=[])
         with patch("panel.consultar", return_value=r) as consultar:
             self.app.run()
             self.assertFalse(self.app.exception)
+            self.app.selectbox(key="ejecucion_elegida").set_value(carpeta.name).run()
+            self.assertFalse(self.app.exception)
             consultar.assert_not_called()
+            self.app.checkbox(key="solo_busqueda_rag").check()
             self.app.text_input(key="pregunta_rag").set_value("Python")
             boton = next(b for b in self.app.button if b.label == "Consultar RAG")
             boton.click().run()
             self.assertFalse(self.app.exception)
-            consultar.assert_called_once()
+            consultar.assert_called_once_with(
+                self.root, carpeta.name, "Python", modelo="llama3.2:3b", solo_busqueda=True
+            )
             self.assertTrue(any("Pregunta procesada: Python" in c.value for c in self.app.caption))
-            crear_demo(self.root, "demo_rag_2")
-            self.app.selectbox(key="ejecucion_elegida").set_value("demo_rag_2").run()
+            self.app.selectbox(key="ejecucion_elegida").set_value(otra.name).run()
             self.assertFalse(self.app.exception)
             self.assertFalse(any("Pregunta procesada:" in c.value for c in self.app.caption))
             consultar.assert_called_once()
