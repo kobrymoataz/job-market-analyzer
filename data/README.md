@@ -37,3 +37,7 @@ El comando `python main.py run` crea una captura aislada en `reports/runs/`, con
 ## Persistencia con Docker (v0.7.0)
 
 Docker Compose monta `./data` en `/app/data` y `./reports` en `/app/reports`. Los datos locales y los informes existentes se mantienen al reiniciar o eliminar el contenedor. Se excluyen del contexto de construcción y de Git. La prueba `python -m scripts.comprobar_docker` crea directorios temporales dentro de `data/raw` y `reports` para comprobar los permisos y el flujo demo, y los elimina al finalizar. No modifica las capturas existentes.
+
+## Evaluación final (v1.0.0)
+
+`reports/evaluaciones/` contiene informes del supervisor sobre datos demo; los resultados de `scripts/evaluar_reales` y sus etiquetas se guardan bajo la captura histórica elegida. No se vuelve a descargar ni limpiar la muestra durante esa evaluación. Se verifica el CSV original de análisis y se conservan todas las mediciones por separado. Estos directorios permanecen excluidos de Git. Consulta `docs/protocolo-evaluacion.md` para los criterios y las limitaciones.

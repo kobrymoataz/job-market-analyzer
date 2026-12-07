@@ -13,7 +13,7 @@ import requests
 from agents.quality import QualityError, read_csv
 from agents.reporter import DEFAULT_MODEL, MODELS, ollama_base_url
 from agents.scope import fuera_ambito
-from panel_data import PanelError, cargar_resultados
+from panel_data import PanelError, cargar_resultados, ruta_local
 
 EMBED_MODEL = "nomic-embed-text:v1.5"
 MAX_PREGUNTA = 400
@@ -33,14 +33,12 @@ class RagRespuestaError(RagError):
     """La salida generativa no supera el contrato de respuesta y citas."""
 
 
-def cargar_captura(raiz: Path, nombre: str, now=None):
-    """Comprueba estado, fuente, totales y SHA-256 antes de enviar texto al modelo."""
+def cargar_captura_historica(raiz: Path, nombre: str):
+    """Verifica la captura limpia íntegra, sin reinterpretar su vigencia histórica."""
     try:
         datos = cargar_resultados(raiz, nombre)
         estado, analisis = datos["estado"], datos["analisis"]
-        path = raiz / nombre / "processed" / f"intento_{estado['intentos']}" / "ofertas_clean.csv"
-        if path.is_symlink() or path.parent.is_symlink() or path.parent.parent.is_symlink():
-            raise RagError("No se admiten enlaces simbólicos en la captura.")
+        path = ruta_local(raiz / nombre, Path("processed") / f"intento_{estado['intentos']}" / "ofertas_clean.csv")
         ofertas, huella = read_csv(path)
         if (analisis.get("sha256_entrada") != huella
                 or len(ofertas) != analisis["resumen"]["total_ofertas"]
@@ -49,19 +47,8 @@ def cargar_captura(raiz: Path, nombre: str, now=None):
         if any(o["fuente"] != estado["fuente"] or fuera_ambito(o)
                or not o["titulo"].strip() or not o["descripcion"].strip() for o in ofertas):
             raise RagError("La captura contiene registros no admitidos.")
-        ahora = now or datetime.now(timezone.utc)
-        vigentes = []
-        for fila, oferta in enumerate(ofertas, 1):
-            fecha = oferta["fecha_caducidad"]
-            if fecha and datetime.fromisoformat(fecha) <= ahora:
-                continue
-            vigentes.append((fila, oferta))
-        if not vigentes:
-            raise RagError("No quedan ofertas indexables; genera una nueva captura.")
-        return vigentes, {"ejecucion": nombre, "fuente": estado["fuente"],
+        return list(enumerate(ofertas, 1)), {"ejecucion": nombre, "fuente": estado["fuente"],
                           "sha256_entrada": huella, "total_captura": len(ofertas),
-                          "ofertas_indexadas": len(vigentes),
-                          "caducadas_omitidas": len(ofertas) - len(vigentes),
                           "fechas_captura": analisis["fechas_recopilacion_utc"]}
     except (PanelError, QualityError, OSError, KeyError, TypeError) as exc:
         raise RagError("No se puede verificar la captura seleccionada.") from exc
@@ -69,6 +56,21 @@ def cargar_captura(raiz: Path, nombre: str, now=None):
         if isinstance(exc, RagError):
             raise
         raise RagError("Metadatos o fechas de captura no válidos.") from exc
+
+
+def cargar_captura(raiz: Path, nombre: str, now=None):
+    """Solo ofertas no caducadas conocidas para las consultas bajo demanda."""
+    ofertas, meta = cargar_captura_historica(raiz, nombre)
+    ahora = now or datetime.now(timezone.utc)
+    try:
+        vigentes = [(fila, oferta) for fila, oferta in ofertas
+                    if not oferta["fecha_caducidad"] or datetime.fromisoformat(oferta["fecha_caducidad"]) > ahora]
+    except (ValueError, TypeError, KeyError) as exc:
+        raise RagError("Metadatos o fechas de captura no válidos.") from exc
+    if not vigentes:
+        raise RagError("No quedan ofertas indexables; genera una nueva captura.")
+    return vigentes, {**meta, "ofertas_indexadas": len(vigentes),
+                      "caducadas_omitidas": len(ofertas) - len(vigentes)}
 
 
 def fragmentar(ofertas):

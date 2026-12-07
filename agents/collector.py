@@ -118,7 +118,7 @@ def collect_offers(keywords: str = KEYWORDS, pages: int = 2,
                 response = session.get(
                     API_URL,
                     params={"country": COUNTRY, "q": keywords.strip(), "sort": "recent", "page": page},
-                    headers={"Accept": "application/json", "User-Agent": "JobMarketAnalyzer/0.10.0 (academic project)"},
+                    headers={"Accept": "application/json", "User-Agent": "JobMarketAnalyzer/1.0.0 (academic project)"},
                     timeout=20,
                 )
             except requests.RequestException:

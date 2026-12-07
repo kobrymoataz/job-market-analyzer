@@ -18,6 +18,19 @@ class PanelError(ValueError):
     """Una ejecución no contiene resultados compatibles con el panel."""
 
 
+def ruta_local(carpeta: Path, relativa: Path | str) -> Path:
+    """No seguir enlaces simbólicos ni rutas que salgan de la captura local."""
+    relativa = Path(relativa)
+    if relativa.is_absolute() or not relativa.parts or ".." in relativa.parts or carpeta.is_symlink():
+        raise PanelError("Ruta de captura no admitida.")
+    actual = carpeta
+    for parte in relativa.parts:
+        actual = actual / parte
+        if actual.is_symlink():
+            raise PanelError("No se admiten enlaces simbólicos en los archivos de captura.")
+    return actual
+
+
 def _json(path: Path) -> dict:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -35,7 +48,7 @@ def _entero(value, minimo=0):
 
 
 def leer_estado(carpeta: Path) -> dict:
-    estado = _json(carpeta / "estado.json")
+    estado = _json(ruta_local(carpeta, "estado.json"))
     if estado.get("estado") not in ("completado", "error"):
         raise PanelError("La ejecución no ha finalizado.")
     if estado.get("fuente") not in ("Himalayas", "DEMO_FICTICIO"):
@@ -108,8 +121,8 @@ def cargar_resultados(raiz: Path, nombre: str) -> dict:
     intento = _entero(estado.get("intentos"), 1)
     if intento > 2:
         raise PanelError("Número de intentos no válido.")
-    analisis = _json(carpeta / "analisis.json")
-    calidad = _json(carpeta / "processed" / f"intento_{intento}" / "calidad.json")
+    analisis = _json(ruta_local(carpeta, "analisis.json"))
+    calidad = _json(ruta_local(carpeta, Path("processed") / f"intento_{intento}" / "calidad.json"))
     if analisis.get("fuente") != estado["fuente"] or calidad.get("fuente") != estado["fuente"]:
         raise PanelError("Los informes no corresponden a la misma fuente.")
     resumen = analisis.get("resumen")
@@ -141,7 +154,7 @@ def cargar_resultados(raiz: Path, nombre: str) -> dict:
     if not isinstance(meta, dict) or meta.get("modo") not in ("ollama", "reglas"):
         raise PanelError("Modo de informe desconocido.")
     try:
-        informe = (carpeta / "informe.md").read_text(encoding="utf-8")
+        informe = ruta_local(carpeta, "informe.md").read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise PanelError("No se puede leer el informe final.") from exc
     if not informe.strip():
@@ -171,11 +184,11 @@ def cargar_clasificacion(carpeta: Path, estado: dict, total: int) -> dict:
         return {"estado": "error"}
     if modo not in ("completada", "parcial", "sin_resultados", "omitida"):
         raise PanelError("Estado de clasificación desconocido.")
-    resultado = _json(carpeta / "clasificacion.json")
+    resultado = _json(ruta_local(carpeta, "clasificacion.json"))
     if {k: v for k, v in resultado.items() if k != "resultados"} != meta:
         raise PanelError("El resumen no coincide con la clasificación guardada.")
     relativa = Path("processed") / f"intento_{estado['intentos']}" / "ofertas_clean.csv"
-    ofertas, huella = read_csv(carpeta / relativa)
+    ofertas, huella = read_csv(ruta_local(carpeta, relativa))
     if (len(ofertas) != total or resultado.get("total_ofertas") != total
             or resultado.get("fuente") != estado["fuente"]
             or resultado.get("archivo_entrada") != relativa.as_posix()

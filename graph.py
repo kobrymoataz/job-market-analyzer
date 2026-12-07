@@ -130,7 +130,8 @@ def clasificador(state: Estado) -> dict:
     try:
         ofertas, huella = read_csv(carpeta / relativa)
         total = state["analisis"]["resumen"]["total_ofertas"]
-        if (len(ofertas) != total or total != state["calidad"]["registros_validos"]
+        if (huella != state["analisis"].get("sha256_entrada")
+                or len(ofertas) != total or total != state["calidad"]["registros_validos"]
                 or any(x["fuente"] != state["fuente"] for x in ofertas)):
             raise ValueError("La captura no coincide con los resultados del análisis.")
         resultado = clasificar_ofertas(ofertas, modelo=state["modelo"], sin_ia=state["sin_ia"])

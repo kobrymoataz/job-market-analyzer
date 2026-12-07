@@ -22,6 +22,15 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
     st.caption(f"Sistemas Multiagentes · UCLM · v{VERSION}")
     st.markdown("Análisis de competencias en ofertas de empleo remoto accesibles desde España.")
 
+    with st.expander("Guía rápida y evaluación", expanded=False):
+        st.markdown("**1.** Ejecuta la demostración sin IA para verificar el flujo. "
+                    "**2.** Activa Ollama y la clasificación si lo deseas. "
+                    "**3.** Consulta una captura guardada desde Supervisor o RAG.")
+        st.caption("Las pestañas de análisis muestran la captura histórica; las consultas omiten caducadas conocidas. "
+                   "Una mención técnica no implica un requisito obligatorio. Cobertura y exactitud son métricas diferentes.")
+        st.code("python -m scripts.evaluar_supervisor --sin-ia\npython -m scripts.evaluar_supervisor", language="bash")
+        st.caption("Los evaluadores se ejecutan desde la terminal; abrir esta guía no llama a la API ni al modelo.")
+
     with st.sidebar:
         st.header("Nueva ejecución")
         origen = st.radio("Fuente de datos", ("Demostración", "Captura local", "Himalayas: nueva consulta"), key="origen")
@@ -134,6 +143,7 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
         col.metric(label, value)
     st.caption("Consulta: " + ", ".join(analisis.get("consultas") or ["No registrada"]))
     st.caption("Captura UTC: " + ", ".join(analisis.get("fechas_recopilacion_utc") or ["No registrada"]))
+    st.caption("Análisis de la captura histórica completa. No equivale al número de ofertas disponibles hoy.")
     tabs = st.tabs(["Competencias", "Distribuciones", "Calidad", "Informe", "Agentes", "Clasificación profesional", "Consulta RAG", "Supervisor y herramientas"])
     with tabs[0]:
         st.subheader("Competencias más mencionadas")
@@ -181,8 +191,14 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
                 st.json(calidad.get(key, {}))
     with tabs[3]:
         st.subheader("Informe de empleo")
-        st.markdown(datos["informe"], unsafe_allow_html=False)
-        st.download_button("Descargar informe (Markdown)", datos["informe"], file_name=f"{nombre}_informe.md", mime="text/markdown")
+        informe_visible = datos["informe"]
+        if datos["error_clasificacion"]:
+            # El informe histórico puede contener una sección ya no verificable.
+            informe_visible = informe_visible.split("\n## Clasificación profesional (experimental)", 1)[0]
+            informe_visible += "\n\nClasificación no verificable en esta captura. Se omite su sección.\n"
+            st.warning(datos["error_clasificacion"])
+        st.markdown(informe_visible, unsafe_allow_html=False)
+        st.download_button("Descargar informe (Markdown)", informe_visible, file_name=f"{nombre}_informe.md", mime="text/markdown")
         st.download_button("Descargar análisis (JSON)", json.dumps(analisis, ensure_ascii=False, indent=2), file_name=f"{nombre}_analisis.json", mime="application/json")
     with tabs[4]:
         mostrar_eventos(st, estado)
@@ -322,7 +338,8 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
                     st.warning(item["aviso"])
                 if item["herramienta"] == "buscar_competencias" and item["estado"] == "ok":
                     d = item["datos"]
-                    st.text(f"Coincidencias: {d['total_coincidencias']}")
+                    st.metric("Ofertas coincidentes", f"{d['total_coincidencias']} / {r_sup['ofertas_consultables']}")
+                    st.caption("Operador: " + ("AND (todas)" if item['argumentos']['coincidencia'] == 'todas' else "OR (alguna)"))
                     st.caption(d["limitacion"])
                     for oferta in d["ofertas"]:
                         st.text(f"Fila {oferta['fila']}: {oferta['titulo']}")
@@ -342,11 +359,31 @@ def render(output_dir: Path | None = None, raw_dir: Path | None = None):
                     for f in d["fuentes"]:
                         with st.expander(f"[{f['referencia']}] {f['titulo']}"):
                             st.text(f["texto"])
+                            if not estado["demo"] and enlace_valido(f["url"]):
+                                st.link_button(f"Ver oferta original (supervisor {f['referencia']})", f["url"])
                     st.caption("Las citas literales se verifican; la interpretación y la recuperación pueden ser incompletas.")
+                elif item["herramienta"] == "estadisticas" and item["estado"] == "ok":
+                    d = item["datos"]
+                    cols = st.columns(3)
+                    cols[0].metric("Ofertas consultables", d["total_ofertas"])
+                    cols[1].metric("Empresas conocidas", d["empresas_distintas_conocidas"])
+                    cols[2].metric("Competencias detectadas", d["competencias_distintas_detectadas"])
+                    st.caption(f"Cobertura de menciones: {d['cobertura_competencias_porcentaje']:.2f} %")
+                elif item["herramienta"] == "ranking" and item["estado"] == "ok":
+                    st.dataframe(item["datos"]["competencias"], hide_index=True)
+                    st.caption("Porcentajes calculados sobre todas las ofertas consultables.")
+                elif item["herramienta"] == "clasificacion" and item["estado"] == "ok":
+                    d = item["datos"]
+                    st.caption(d["alcance"])
+                    st.metric("Clasificadas en la captura histórica", f"{d['clasificadas']} / {d['total_ofertas']}")
+                    st.dataframe([{"Categoría": k, "Ofertas": v} for k, v in d["categorias"].items()], hide_index=True)
                 elif item.get("datos") is not None:
                     st.json(item["datos"])
             with st.expander("Traza de decisiones del supervisor", expanded=True):
                 st.json(r_sup["traza"])
+            st.caption("Exportación local para auditoría; no publicar textos ni enlaces de ofertas reales en Git.")
+            st.download_button("Descargar consulta y traza (JSON)", json.dumps(r_sup, ensure_ascii=False, indent=2),
+                               file_name=f"{nombre}_supervisor.json", mime="application/json", key="descargar_supervisor")
 
 
 def mostrar_eventos(st, estado: dict):

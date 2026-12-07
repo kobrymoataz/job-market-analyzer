@@ -132,3 +132,39 @@ class PanelUITests(unittest.TestCase):
             self.assertFalse(self.app.exception)
             self.assertFalse(any("Pregunta del supervisor:" in c.value for c in self.app.caption))
             consultar.assert_called_once()
+
+    def test_informe_no_exporta_clasificacion_no_verificable(self):
+        import json
+        from test_panel_classifier import demo_clasificado
+        from agents.reporter import resumen_clasificacion
+        run, state = demo_clasificado(self.root)
+        path = run / "informe.md"
+        path.write_text(path.read_text(encoding="utf-8") + resumen_clasificacion(state["clasificacion"]), encoding="utf-8")
+        c = run / "clasificacion.json"
+        r = json.loads(c.read_text())
+        r["resultados"][0]["categoria_profesional"] = "frontend"
+        c.write_text(json.dumps(r))
+        self.app.run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("se omite su sección" in m.value.casefold() for m in self.app.markdown))
+        self.assertFalse(any("Ofertas clasificadas: 3/3" in m.value for m in self.app.markdown))
+
+    def test_supervisor_estadisticas_visibles_sin_consultas_al_navegar(self):
+        from agents.rag import cargar_captura
+        from agents.analyzer import analyze_offers
+        carpeta = crear_demo(self.root)
+        ofertas, meta = cargar_captura(self.root, carpeta.name)
+        meta["ofertas_consultables"] = meta.pop("ofertas_indexadas")
+        d = analyze_offers([o for _, o in ofertas], "DEMO_FICTICIO")["resumen"]
+        r = dict(meta, pregunta="How many offers?", modo="reglas", estado="completado", aviso=None,
+                 resultados=[{"herramienta": "estadisticas", "argumentos": {}, "estado": "ok", "datos": d}],
+                 traza=[], limitacion="Muestra demo")
+        with patch("panel.consultar_supervisor", return_value=r) as consultar:
+            self.app.run()
+            consultar.assert_not_called()
+            self.app.checkbox(key="sin_ia_supervisor").check()
+            self.app.text_input(key="pregunta_supervisor").set_value("How many offers?")
+            next(b for b in self.app.button if b.label == "Consultar supervisor").click().run()
+            self.assertFalse(self.app.exception)
+            self.assertTrue(any(m.label == "Ofertas consultables" and m.value == "3" for m in self.app.metric))
+            consultar.assert_called_once()

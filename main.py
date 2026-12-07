@@ -11,7 +11,7 @@ from agents.collector import (
 from agents.quality import QualityError, process_csv
 from agents.analyzer import AnalysisError, analyze_csv
 
-VERSION = "0.10.0"
+VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parent
 
 
