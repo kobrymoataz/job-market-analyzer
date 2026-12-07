@@ -199,8 +199,6 @@ Documentación de la candidata final:
 - [Cambios de v1.0.0](docs/cambios-v1.0.0.md)
 - [Guía de instalación y reproducibilidad](docs/guia-reproducible.md)
 - [Protocolo de evaluación](docs/protocolo-evaluacion.md)
-- [Borrador de memoria académica](docs/memoria-borrador.md)
-- [Guion de presentación y defensa](docs/defensa.md)
 - [Validación de v0.10.0](docs/validacion-v0.10.0.md)
 
 ## 7. Historial y publicación
