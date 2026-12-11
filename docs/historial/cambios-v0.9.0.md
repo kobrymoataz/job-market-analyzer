@@ -1,4 +1,4 @@
-# v0.9.0 — Recuperación aumentada por generación (RAG)
+# v0.9.0 - Recuperación aumentada por generación (RAG)
 
 Estado: código candidato para validar en macOS y Docker. Base exacta: `5901eae0b9b63d21683244e8f469e44edd4b57c5` (v0.8.1). Se conserva la historia de Git y el flujo de los cinco agentes; la consulta RAG es un servicio local bajo demanda, no un nodo que se ejecute automáticamente al recopilar ofertas.
 

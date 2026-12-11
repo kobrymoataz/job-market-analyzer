@@ -20,12 +20,12 @@ El primer comando ejecuta los 11 casos comparables sin LLM. El segundo ejecuta 1
 
 | Casos | Objetivo |
 | --- | --- |
-| E01–E02 | Recuentos en inglés y español. |
-| E03–E04 | Ranking y límite. |
-| E05–E09 | AND, OR, React, cero resultados y alias. |
-| E10–E11 | Abstención ante competencia desconocida o combinación lógica no admitida. |
+| E01-E02 | Recuentos en inglés y español. |
+| E03-E04 | Ranking y límite. |
+| E05-E09 | AND, OR, React, cero resultados y alias. |
+| E10-E11 | Abstención ante competencia desconocida o combinación lógica no admitida. |
 | E12 | Lectura coherente de clasificación guardada, no exactitud del clasificador. |
-| E13–E14 | Recuperación de la evidencia demo esperada y citas literales. |
+| E13-E14 | Recuperación de la evidencia demo esperada y citas literales. |
 | E15 | Selección de dos herramientas en la misma pregunta. |
 
 Registrar resultados correctos, rutas correctas, éxitos de tool calling en primer intento y tras reintento, respaldos, abstenciones y tiempos. Para comparar reglas e IA, usar únicamente los 11 casos comunes, no comparar 11 con 15 como si fueran el mismo conjunto. El denominador de éxito nativo excluye las preguntas diseñadas para abstenerse. La latencia corresponde a este equipo y a esta secuencia de ejecución; incluye costes de carga y llamadas y no es una comparación controlada de velocidad de modelos. La rúbrica RAG comprueba palabras y citas literales de una oferta conocida; no constituye una evaluación semántica general. No ajustar los prompts a los casos fallidos y volver a presentar ese mismo conjunto como independiente.

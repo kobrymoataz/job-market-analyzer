@@ -1,4 +1,4 @@
-# v0.10.0 — Agente supervisor y herramientas
+# v0.10.0 - Agente supervisor y herramientas
 
 Base exacta: `7d114faf4224b7728d2ff7afc90ee0096b92a661` (v0.9.1), árbol `68f51449a17a6c237ab4e31cc6f6ffc195bbe035`. Versión candidata, no publicada por esta preparación.
 
@@ -11,8 +11,8 @@ El supervisor utiliza `/api/chat` de Ollama con las declaraciones `tools` y acep
 | Herramienta | Argumentos | Resultado |
 | --- | --- | --- |
 | `estadisticas` | Ninguno | Resumen exacto de la muestra consultable |
-| `ranking` | `limite`, entero 1–10 | Frecuencias y porcentajes del analizador |
-| `buscar_competencias` | 1–5 competencias canónicas, `todas`/`alguna` | Filas coincidentes y palabras/alias exactos, con evidencia y URL si es válida |
+| `ranking` | `limite`, entero 1-10 | Frecuencias y porcentajes del analizador |
+| `buscar_competencias` | 1-5 competencias canónicas, `todas`/`alguna` | Filas coincidentes y palabras/alias exactos, con evidencia y URL si es válida |
 | `clasificacion` | Ninguno | Distribución guardada y validada, sin reclasificar; denominador de captura histórica |
 | `consulta_semantica` | Ninguno | RAG sobre la pregunta original, con fuentes, citas y modo real |
 
@@ -36,7 +36,7 @@ El diagnóstico de Ollama mostró dos fallos concretos: la llamada nativa eligi�
 Correcciones de esta candidata, aún con versión 0.10.0:
 
 - Se aclara la semántica AND/OR en el esquema y el prompt. Si la única discrepancia de una consulta inequívoca de menciones es el operador, se permite un segundo intento nativo guiado, limitando el operador del esquema al que exige la gramática. Se mantiene la comprobación de igualdad del plan completo. Solo se usa `tool_calling` si el propio modelo devuelve una nueva llamada nativa válida; el aviso y la traza indican el reintento guiado. No equivale a acertar sin ayuda en el primer intento. Si vuelve a fallar, sigue siendo `respaldo_reglas`.
-- Si la respuesta generativa RAG no supera el contrato de formato/citas, se permite una segunda llamada a Ollama con IDs de segmentos literales de 8–220 caracteres de las fuentes recuperadas. El modelo selecciona evidencia o se abstiene. Python reproduce exclusivamente los segmentos elegidos y sus referencias. Se mantiene el validador original; se rechazan IDs inexistentes, duplicados, citas de una misma fuente repetidas y formatos incorrectos. No se reutiliza la síntesis rechazada. La selección puede ser poco relevante y no certifica exhaustividad ni verdad semántica.
+- Si la respuesta generativa RAG no supera el contrato de formato/citas, se permite una segunda llamada a Ollama con IDs de segmentos literales de 8-220 caracteres de las fuentes recuperadas. El modelo selecciona evidencia o se abstiene. Python reproduce exclusivamente los segmentos elegidos y sus referencias. Se mantiene el validador original; se rechazan IDs inexistentes, duplicados, citas de una misma fuente repetidas y formatos incorrectos. No se reutiliza la síntesis rechazada. La selección puede ser poco relevante y no certifica exhaustividad ni verdad semántica.
 - `estrategia_respuesta` distingue `generativa` y `extractiva`; el aviso conserva el fallo inicial. Un resultado extractivo válido es RAG con evidencia seleccionada por el modelo, no una síntesis generativa libre ni un acierto del primer intento. Si la selección falla, se conserva el modo `respaldo` sin respuesta inventada; una abstención no cuenta como éxito. No se reintentan fallos de conexión de la primera generación. Los comprobadores y el panel muestran la estrategia y el aviso; no se han relajado las condiciones de aceptación de los comprobadores.
 - Nueve pruebas adicionales reproducen los errores observados, verifican el reintento de AND y OR, rechazan una segunda llamada errónea y comprueban la selección extractiva, abstención, citas y fallos. En el entorno de preparación de la corrección: 170 pruebas descubiertas, 147 correctas, 23 omitidas por dependencias no disponibles, cero fallos. Pendiente repetir las 170 y las comprobaciones reales en macOS y Docker. No se ha comprobado el nuevo comportamiento del LLM real ni una evaluación independiente de su enrutamiento.
 

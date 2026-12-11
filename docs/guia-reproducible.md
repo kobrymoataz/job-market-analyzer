@@ -9,6 +9,21 @@ El entorno utilizado para validar v1.0.0 fue macOS Intel, i7-9750H, 16 GB de RAM
 3. Antes de activar IA, verifica `python main.py run --demo --sin-ia` y `python -m unittest discover -s tests -q`. La demo tiene 3 ofertas, 3 empresas conocidas, 7 competencias y cobertura de menciones del 100 %.
 4. Instala e inicia Ollama en el anfitrión. Obtén `llama3.2:3b` y `nomic-embed-text:v1.5` mediante `ollama pull`. Registra `ollama list`. La prueba sin IA no necesita modelos.
 
+### Instalación nativa en Windows (PowerShell)
+
+Desde la raíz del repositorio:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -q
+.\.venv\Scripts\python.exe main.py run --demo --sin-ia
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Son instrucciones de instalación; no se ha validado v1.0.0 en Windows.
+
 ### Alternativa documentada para embeddings (incidencia histórica)
 
 La descarga del modelo Nomic mediante Ollama falló en el entorno del estudiante por un certificado TLS no conforme. Se importó desde el repositorio oficial de Nomic en Hugging Face, sin desactivar TLS. El fichero utilizado fue `nomic-embed-text-v1.5.f16.gguf`, en https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF. El SHA-256 observado fue `f7af6f66802f4df86eda10fe9bbcfc75c39562bed48ef6ace719a251cf1c2fdb`.
@@ -55,6 +70,28 @@ docker compose exec -T app python -m scripts.comprobar_supervisor --con-rag
 ```
 
 Abre http://127.0.0.1:8501. Comprueba visualmente la demo, el historial, el informe, la consulta del supervisor y sus exportaciones. No se necesita una nueva captura real para demostrar el funcionamiento. Para detener la aplicación, `docker compose stop`.
+
+## Capturas y consultas desde la CLI
+
+Con los modelos locales disponibles si se activa IA:
+
+```bash
+python main.py run --keywords "software engineer" --pages 1 --sin-ia
+python main.py run --keywords "software engineer" --pages 1 --clasificar
+```
+
+Sustituye `ID_EJECUCION` por un identificador de captura existente:
+
+```bash
+python main.py supervisor ID_EJECUCION --pregunta "Which offers mention Python and SQL?" --sin-ia
+python main.py supervisor ID_EJECUCION --pregunta "What are the top 3 skills?"
+python main.py supervisor ID_EJECUCION --pregunta "Show professional category distribution"
+python main.py rag ID_EJECUCION --pregunta "Describe the technical profile of the data engineer in the sample."
+```
+
+El supervisor lee la clasificación previamente guardada; no vuelve a clasificar. Las consultas semánticas pueden abstenerse o mostrar candidatos sin respuesta. El modo sin IA acepta un conjunto limitado de preguntas. Consulta `python main.py --help` y `python main.py supervisor --help` para ver las opciones.
+
+En el panel, selecciona Demostración, Captura local o Himalayas: nueva consulta. Los formularios inician las operaciones al enviarlos y el historial permite consultar ejecuciones guardadas sin recopilar otra vez los datos.
 
 ## Registrar el entorno y las mediciones
 

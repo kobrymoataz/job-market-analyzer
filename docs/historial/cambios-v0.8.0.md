@@ -1,4 +1,4 @@
-# v0.8.0 — Clasificación profesional y alcance geográfico
+# v0.8.0 - Clasificación profesional y alcance geográfico
 
 Estado: código completo de la versión candidata. No es una publicación de GitHub ya realizada. Base comprobada: `46e23717f32c66ed379507e3f2dbcc5e15502b72`, rama `feature/ollama-classification`.
 
