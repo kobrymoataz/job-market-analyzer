@@ -1,11 +1,11 @@
 # Job Market Analyzer
 
 **Sistemas Multiagentes · Universidad de Castilla-La Mancha (UCLM)**
-Proyecto individual · Versión del código: **1.0.0 (candidata a entrega)**
+Proyecto individual · Versión del código: **1.0.0**
 
 Sistema multiagente para explorar competencias técnicas en ofertas de empleo remoto accesibles desde España. Integra análisis determinista, clasificación profesional opcional, recuperación semántica y un supervisor que selecciona herramientas locales. No es un buscador exhaustivo del mercado laboral español ni un sistema de selección de candidatos.
 
-**Estado comprobado:** v0.10.0 publicada (`0efe5f2`), con 170/170 pruebas en macOS Intel y Docker y 4/4 casos de integración Supervisor + RAG en ambos entornos. La v1.0.0 incorpora evaluación ampliada, verificación de archivos y mejoras de presentación. Su validación completa en el equipo de destino sigue pendiente. Los resultados históricos y las limitaciones se conservan en `docs/`.
+**Estado comprobado:** v1.0.0 publicada el 7 de diciembre de 2026 (`e4032a8`). En el equipo de desarrollo se completaron 191/191 pruebas en macOS Intel y 191/191 en Docker, así como 4/4 casos de integración Supervisor + RAG en cada entorno. La evaluación empírica presenta limitaciones, especialmente en clasificación y RAG sobre ofertas reales. Véase [validación de v1.0.0](docs/validacion-v1.0.0.md).
 
 ## 1. Inicio rápido
 
@@ -152,9 +152,18 @@ python -m scripts.evaluar_supervisor --sin-ia
 python -m scripts.evaluar_supervisor
 ```
 
-La suite v1.0.0 contiene **191 pruebas**. En el entorno de preparación se ejecutaron 165 correctamente y se omitieron 26 al no disponer de las dependencias de integración. La validación en macOS y Docker de esta versión debe registrarse antes de etiquetarla. Las pruebas funcionales estrictas no aceptan un respaldo como éxito de IA.
+La suite de v1.0.0 contiene **191 pruebas**, todas superadas sin omisiones en macOS (14,361 s) y Docker (21,561 s), según los registros locales del 7 de diciembre de 2026. La comprobación estricta de Supervisor + RAG obtuvo 4/4 casos en cada entorno. Las pruebas funcionales estrictas no aceptan un respaldo de reglas como éxito de tool calling.
 
-El evaluador nuevo mide 15 casos demo: 11 comunes con reglas, una lectura de clasificación guardada, dos consultas RAG y una consulta con varias herramientas. Registra rutas correctas, resultados correctos, éxitos nativos iniciales y con reintento, respaldos, abstenciones y tiempos. Una evaluación puede terminar con errores de predicción: no se confunde su finalización con una prueba de integración superada. El corpus de tres ofertas se conoce desde el desarrollo, por lo que no es un conjunto de prueba independiente.
+El evaluador mide 15 casos demo: 11 comunes con reglas, una lectura de clasificación guardada, dos consultas RAG y una consulta con varias herramientas. Registra rutas correctas, resultados correctos, éxitos nativos iniciales y con reintento, respaldos, abstenciones y tiempos. Una evaluación puede terminar con errores de predicción: no se confunde su finalización con una prueba de integración superada. El corpus de tres ofertas se conoce desde el desarrollo, por lo que no es un conjunto de prueba independiente.
+
+| Evaluación | Resultado observado |
+| --- | --- |
+| Supervisor sin IA | 11/11 resultados correctos, incluidas 2 abstenciones esperadas. |
+| Supervisor con Ollama | 15/15 resultados finales correctos; 12/13 casos con herramientas resueltos mediante tool calling nativo (9 al primer intento y 3 con reintento); 1 respaldo de reglas. |
+| Clasificación real exploratoria | 8/13 coincidencias (61,54 %); 16/16 ofertas clasificadas. Tres etiquetas dudosas excluidas de la exactitud. Referencia de un anotador con asistencia de IA, no independiente. |
+| RAG | Respuesta con cita literal correcta en el demo; errores de recuperación y de síntesis en consultas reales. |
+
+Estos resultados no constituyen una garantía de exactitud general. La evaluación independiente de clasificación y una evaluación sistemática de RAG real siguen pendientes.
 
 Para medir la clasificación sobre una captura real histórica, etiqueta manualmente sus filas antes de ejecutar el clasificador:
 
@@ -167,7 +176,7 @@ Escribe el nombre de la categoría, no un número. `q` permite guardar y reanuda
 
 ## 5. Datos, ámbito y límites
 
-Fuente real: [Himalayas](https://himalayas.app/). API: `https://himalayas.app/jobs/api/search`; documentación: https://himalayas.app/docs/remote-jobs-api; condiciones: https://himalayas.app/terms. La consulta utiliza `country=ES`, palabras clave y paginación limitada (hasta cinco páginas, veinte ofertas guardadas por página). Se mantienen las restricciones geográficas configuradas y se descartan ofertas completas sin alterar el original. No se pretende una detección geográfica exhaustiva. Respeta las condiciones y límites vigentes de la fuente; no redistribuyas sus anuncios o fragmentos.
+Fuente real: [Himalayas](https://himalayas.app/). API: `https://himalayas.app/jobs/api/search`; documentación: https://himalayas.app/docs/remote-jobs-api; condiciones: https://himalayas.app/terms. La consulta utiliza `country=ES`, palabras clave y paginación limitada (hasta cinco páginas, veinte ofertas guardadas por página). Además de `country=ES`, se aplica la política adicional `es-exclusion-il-v1`: se descartan ofertas con referencias explícitas a Israel, códigos IL/ISR en campos geográficos o dominios `.il`, según las reglas de `agents/scope.py`. Se examinan también campos de texto; por ello puede excluirse una oferta accesible desde España por una mención incidental. El filtro afecta a las ofertas, no a la nacionalidad de las personas. Es una decisión de alcance del proyecto, no un requisito docente ni una comprobación exhaustiva de elegibilidad geográfica. Las muestras y porcentajes quedan condicionados por esta selección. Respeta las condiciones y límites vigentes de la fuente; no redistribuyas sus anuncios o fragmentos.
 
 - La muestra corresponde a empleo remoto de la fuente accesible desde España; no a todas las empresas ni a todos los empleos españoles.
 - Las estadísticas son históricas, no un recuento de ofertas disponibles hoy. Las consultas RAG y del supervisor omiten caducadas conocidas; la clasificación guardada mantiene su denominador histórico.
@@ -194,11 +203,12 @@ docker-compose.yml  Despliegue local y persistencia
 requirements.txt  Dependencias directas fijadas
 ```
 
-Documentación de la candidata final:
+Documentación de la versión publicada:
 
 - [Cambios de v1.0.0](docs/cambios-v1.0.0.md)
 - [Guía de instalación y reproducibilidad](docs/guia-reproducible.md)
 - [Protocolo de evaluación](docs/protocolo-evaluacion.md)
+- [Validación de v1.0.0](docs/validacion-v1.0.0.md)
 - [Validación de v0.10.0](docs/validacion-v0.10.0.md)
 
 ## 7. Historial y publicación
@@ -210,6 +220,6 @@ Documentación de la candidata final:
 | v0.8.0–v0.8.1 | Experimento Laya/Ollama, clasificación y ámbito; 103/103 pruebas en v0.8.1. |
 | v0.9.0–v0.9.1 | Embeddings, ChromaDB y RAG; 127/127 pruebas en v0.9.1. |
 | v0.10.0 | Supervisor con herramientas, reintento AND/OR y RAG extractivo; 170/170 pruebas y 4/4 casos de integración en ambos entornos. |
-| v1.0.0 | Consolidación, evaluación ampliada y documentación; candidata, pendiente de validación completa y revisión de entrega. |
+| v1.0.0 | Consolidación, evaluación ampliada y documentación; 191/191 pruebas en macOS y Docker y 4/4 comprobaciones Supervisor + RAG en ambos entornos. |
 
-Para actualizar desde v0.10.0, utiliza el parche sobre el repositorio existente y verifica `git apply --check` antes de aplicarlo. Conserva `.git`, `.venv`, `.env`, los datos e informes. No sobrescribas etiquetas anteriores. Antes de publicar la versión final, registra los resultados reales de las pruebas, las evaluaciones y sus limitaciones. El formato académico exacto y los requisitos de entrega deben confirmarse con el profesor.
+El código de referencia se conserva en la [etiqueta v1.0.0](https://github.com/kobrymoataz/job-market-analyzer/tree/v1.0.0). Las actualizaciones documentales posteriores se realizan en `main` sin mover la etiqueta. Conserva `.git`, `.venv`, `.env`, los datos e informes al actualizar. La validación técnica no equivale a una evaluación académica ni a una certificación de generalización.

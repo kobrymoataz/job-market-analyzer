@@ -75,7 +75,7 @@ El evaluador compara el clasificador de producción con las etiquetas congeladas
 
 El informe se guarda en `reports/runs/ID_REAL/evaluaciones_finales/clasificacion_*/evaluacion_manual.json`. Publicar solo resultados agregados revisados, nunca el CSV ni las etiquetas asociadas a anuncios individuales. La exactitud de una única captura no prueba generalización.
 
-## 4. Revisión humana de RAG sobre datos reales (procedimiento, pendiente de ejecutar)
+## 4. Revisión humana de RAG sobre datos reales (evaluación sistemática pendiente)
 
 Seleccionar una captura válida. Antes de ejecutar consultas, formular cinco preguntas cualitativas que puedan contrastarse con el texto (responsabilidades, tecnologías, condiciones indicadas), y al menos una pregunta sin evidencia disponible. Leer los anuncios y anotar qué filas y fragmentos respaldarían cada respuesta. No utilizar el propio RAG para construir la referencia. Evitar preguntas de recuento: para ellas se utiliza el supervisor determinista.
 
@@ -94,9 +94,15 @@ Plantilla de resultados (completar solo con observaciones reales):
 
 Presentar numeradores y denominadores, distinguir errores de recuperación, síntesis y abstención y conservar ejemplos anonimizados. No atribuir una precisión global a un ensayo tan pequeño.
 
-## 5. Criterios de cierre
+## 5. Estado de las evaluaciones
 
-1. Suite completa sin fallos ni omisiones en macOS y Docker; comprobar despliegue, clasificación y RAG con el modelo real.
-2. Ejecutar los evaluadores y registrar resultados tal como aparecen, incluidos fallos. Los ensayos empíricos no tienen umbral inventado de aprobado; analizar limitaciones y no convertirlos en pruebas de aceptación ajustadas a posteriori.
-3. Revisar la interfaz y una captura real, verificar los denominadores y confirmar que no se distribuyen datos originales.
+Los resultados observados se recogen en [validación de v1.0.0](validacion-v1.0.0.md). El supervisor completó la evaluación ampliada y la comprobación de integración en ambos entornos. La comparación de clasificación sobre 16 ofertas reales obtuvo 8/13 coincidencias con las etiquetas evaluables. La referencia se elaboró con un anotador y asistencia de IA, por lo que no satisface el objetivo de evaluación humana independiente de este protocolo.
+
+Se realizaron consultas RAG manuales sobre capturas reales y una consulta satisfactoria sobre el demo. Estas observaciones son exploratorias; no completan la plantilla R01-R06 ni permiten estimar una tasa general de éxito. Se mantienen los resultados desfavorables y los criterios originales para una futura evaluación independiente.
+
+## 6. Criterios de cierre
+
+1. Comprobado: suite completa sin fallos ni omisiones en macOS y Docker; despliegue con clasificación y comprobación Supervisor + RAG.
+2. Evaluaciones realizadas y registradas: supervisor y comparación exploratoria de clasificación. Pendiente: referencia independiente y protocolo sistemático de RAG real. Analizar las limitaciones sin modificar los criterios a posteriori.
+3. Comprobado mediante revisión manual de la interfaz y capturas reales: estadísticas, calidad, informe, agentes, clasificación y consultas. Mantener los datos originales y evidencias individuales fuera del repositorio.
 4. Actualizar la memoria con los resultados y referencias definitivos, registrar el commit de código evaluado y confirmar formato de entrega con el docente.

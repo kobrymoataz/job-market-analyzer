@@ -2,9 +2,9 @@
 
 ## Entorno y preparación
 
-El entorno validado de v0.10.0 fue macOS Intel, i7-9750H, 16 GB de RAM, Python 3.12.2, Ollama local y Docker Desktop. No se presupone que otras plataformas o versiones produzcan resultados idénticos.
+El entorno utilizado para validar v1.0.0 fue macOS Intel, i7-9750H, 16 GB de RAM, Python 3.12.2, Ollama local y Docker Desktop. Los resultados están recogidos en [validación de v1.0.0](validacion-v1.0.0.md). No se presupone que otras plataformas o versiones produzcan resultados idénticos.
 
-1. Obtén el código del repositorio y comprueba la etiqueta/commit. Para una candidata recibida como ZIP, descomprime el código en un directorio nuevo. No sobrescribas la historia de Git ni los datos existentes.
+1. Obtén el código del repositorio y comprueba la etiqueta/commit. Si utilizas un ZIP de la etiqueta v1.0.0, descomprímelo en un directorio nuevo. No sobrescribas la historia de Git ni los datos existentes.
 2. Para Python nativo, crea un entorno 3.12, instala `requirements.txt` y ejecuta `python -m pip check`. Si usas Docker, los paquetes se instalan durante la construcción.
 3. Antes de activar IA, verifica `python main.py run --demo --sin-ia` y `python -m unittest discover -s tests -q`. La demo tiene 3 ofertas, 3 empresas conocidas, 7 competencias y cobertura de menciones del 100 %.
 4. Instala e inicia Ollama en el anfitrión. Obtén `llama3.2:3b` y `nomic-embed-text:v1.5` mediante `ollama pull`. Registra `ollama list`. La prueba sin IA no necesita modelos.
@@ -72,7 +72,7 @@ git rev-parse HEAD > reports/entorno/commit-base.txt
 git status --short > reports/entorno/cambios-locales.txt
 ```
 
-Si la candidata aún no se ha confirmado en Git, `commit-base.txt` identifica solo la base. Registra el commit final después de confirmar el código. Los informes pueden revelar detalles del entorno; revisa y anonimiza antes de compartir. Las versiones directas están fijadas, pero las transitivas y la imagen `python:3.12-slim` pueden cambiar. Para reproducibilidad más estricta, conserva la lista exacta de paquetes, identificadores de modelos y digest de imagen de la ejecución evaluada. No se ha creado un lockfile universal ni se ha probado una reproducción bit a bit.
+`commit-base.txt` registra el commit de HEAD al ejecutar el comando. Si hay cambios locales, conserva también su estado y las diferencias pertinentes; el hash por sí solo no identifica esos cambios. La etiqueta de referencia es v1.0.0 (`e4032a8`). Los informes pueden revelar detalles del entorno; revisa y anonimiza antes de compartir. Las versiones directas están fijadas, pero las transitivas y la imagen `python:3.12-slim` pueden cambiar. Para reproducibilidad más estricta, conserva la lista exacta de paquetes, identificadores de modelos y digest de imagen de la ejecución evaluada. No se ha creado un lockfile universal ni se ha probado una reproducción bit a bit.
 
 ## Solución de incidencias
 
